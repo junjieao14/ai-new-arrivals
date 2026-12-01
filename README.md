@@ -198,12 +198,19 @@ The other reports answer "what did known projects do today". The radar answers o
 | [Hugging Face Daily Papers](https://huggingface.co/papers) | Community-upvoted papers, with paper → code links |
 | Hugging Face models | By `trendingScore`, site-wide plus each domain's pipeline tags; derivatives (GGUF, fine-tunes) are folded into their base model as a count |
 | Lab blog RSS | Google DeepMind, Google Research, Hugging Face, NVIDIA, Mistral, BAIR (editable in `config.yml`) |
+| Company sites (`radar.watch`) | A **new URL in a sitemap** is a launch — covers closed-source products (World Labs' Atlas and Frameboy shipped only on its site); the first fetch is the baseline |
+| Watched orgs | New repos from watched GitHub orgs and new uploads from watched Hugging Face authors, **regardless of stars**, on day one |
+| Hacker News | Watched companies' names and X handles (any score, exact phrase), plus each domain's keywords |
 
 - **Memory**: `digests/radar-state.json` stores each repo / model / paper's first-seen date and daily metric snapshots. The first run seeds it from links and names in past digests, so anything already covered is not re-announced.
 - **Merging**: a paper, its code repo and its Hugging Face weights collapse into one row; things seen on several sources at once are listed under "⚡ Multi-source signals".
 - **Growth**: measured stars/likes per day once there are two snapshots; before that, estimated as the average since creation (marked ≈).
 - **Focus domains**: world models, video generation and embodied AI by default; edit `radar.domains` in `config.yml`. Trending papers and models outside them are listed under "🌐 New arrivals outside the focus domains".
-- The body is rendered deterministically with no LLM call, so it costs almost nothing; set `RADAR_LLM=on` to prepend an LLM briefing.
+- **Star-farming filter**: repos with many stars and almost no forks (a malware-lure pattern) are dropped and listed by name only, without links.
+- **Heating up**: repos/models the radar reported are re-measured for 30 days, so growth is visible after they leave the search window.
+- **Hourly alerts** (`pnpm radar:alert`, `.github/workflows/radar-alert.yml`): only the fast sources (sites, orgs, HN); new arrivals in a focus domain go to Telegram at once and are marked ⏰ in the daily report.
+- The body is rendered deterministically with no LLM call, so it costs almost nothing; set `RADAR_LLM=on` to prepend an LLM briefing (input is fenced as untrusted data; links and HTML are stripped from the output).
+- A failed, blocked or empty source is listed under "Source status" instead of looking like a quiet day.
 
 ## Features
 

@@ -38,9 +38,71 @@ export function loadState(file = STATE_FILE): RadarState | null {
   }
 }
 
+/**
+ * One entity per line, keys sorted. The file is committed every day; with this
+ * layout a day's change is a few hundred changed lines that git delta-compresses
+ * well, instead of a reshuffled multi-megabyte blob.
+ */
+export function serializeState(state: RadarState): string {
+  const keys = Object.keys(state.entities).sort();
+  const lines = keys.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(state.entities[k])}`);
+  return (
+    `{\n "version": 1,\n "updated": ${JSON.stringify(state.updated)},\n` +
+    ` "baselines": ${JSON.stringify(state.baselines ?? {})},\n "entities": {\n${lines.join(",\n")}\n }\n}\n`
+  );
+}
+
 export function saveState(state: RadarState, file = STATE_FILE): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(state, null, 1) + "\n", "utf-8");
+  fs.writeFileSync(file, serializeState(state), "utf-8");
+}
+
+// ---------------------------------------------------------------------------
+// Watch baselines
+// ---------------------------------------------------------------------------
+
+/**
+ * More new URLs than this from one sitemap in one run means the fetch changed
+ * shape (a sub-sitemap that failed before now loads, a site migration), not that
+ * the company published that many posts in a day. Re-baseline instead of flooding.
+ */
+export const MAX_NEW_PER_SITEMAP = 8;
+
+/**
+ * Record every URL of a sitemap seen for the first time (or one that suddenly
+ * yields a flood) as known. Returns notes for the report's status section.
+ */
+export function applyBaselines(state: RadarState, obs: Observation[], today: string): string[] {
+  state.baselines ??= {};
+  const notes: string[] = [];
+  const groups = new Map<string, Observation[]>();
+  for (const o of obs) if (o.baselineId) groups.set(o.baselineId, [...(groups.get(o.baselineId) ?? []), o]);
+  for (const [id, group] of groups) {
+    const unseen = group.filter((o) => !state.entities[o.key]);
+    const first = !state.baselines[id];
+    if (!first && unseen.length <= MAX_NEW_PER_SITEMAP) continue;
+    for (const o of unseen) {
+      state.entities[o.key] = {
+        title: o.title,
+        url: o.url,
+        kind: o.kind,
+        firstSeen: today,
+        lastSeen: today,
+        sources: [o.source],
+        domains: [],
+        metrics: {},
+        backfilled: true,
+      };
+    }
+    state.baselines[id] = today;
+    const name = group[0]?.watch ?? id;
+    notes.push(
+      first
+        ? `${name}: first sitemap fetch, ${group.length} existing pages recorded as baseline`
+        : `${name}: ${unseen.length} unseen pages at once — treated as a sitemap change and re-baselined, not reported`,
+    );
+  }
+  return notes;
 }
 
 export function dayDiff(a: string, b: string): number {
@@ -289,14 +351,21 @@ export function buildClusters(
   const clusters: Cluster[] = [];
   for (const members of groups.values()) {
     // Deduplicate identical keys (the same repo from two queries is already merged upstream).
-    const byKey = new Map(members.map((m) => [m.key, m]));
+    // The same key can arrive from several sources (a repo found by search and
+    // discussed on HN). Keep the most informative observation per key — HN titles
+    // are editorialized and carry no metric — but remember every source.
+    const byKey = new Map<EntityKey, Observation>();
+    for (const m of members) {
+      const prev = byKey.get(m.key);
+      if (!prev || (prev.source === "hn" && m.source !== "hn")) byKey.set(m.key, m);
+    }
     const uniq = [...byKey.values()];
     const primary = [...uniq].sort(
       (a, b) => KIND_RANK[b.kind] - KIND_RANK[a.kind] || (b.metric ?? 0) - (a.metric ?? 0),
     )[0]!;
     const known = uniq
       .map((m) => state.entities[m.key])
-      .filter((r): r is EntityRecord => !!r && r.firstSeen < today);
+      .filter((r): r is EntityRecord => !!r && (r.firstSeen < today || !!r.backfilled));
     const firstSeen = known.length ? known.map((r) => r.firstSeen).sort()[0]! : today;
 
     // Velocity: take the fastest-growing member (a repo usually moves faster than its paper's upvotes).
@@ -317,16 +386,21 @@ export function buildClusters(
       (Date.parse(`${today}T00:00:00Z`) - created) / 86_400_000 > NEW_MAX_AGE_DAYS;
 
     const domains = new Set<string>();
-    for (const m of uniq) {
+    for (const m of members) {
       m.fetchedFor.forEach((d) => domains.add(d));
       classify(m.matchText).forEach((d) => domains.add(d));
     }
+    // A focused company's page ("Atlas Realtime" on worldlabs.ai) may not contain
+    // any keyword; fall back to the watch entry's domains.
+    if (!domains.size) for (const m of members) m.defaultDomains?.forEach((d) => domains.add(d));
 
     const partial = {
       keys: uniq.map((m) => m.key),
       primary,
       members: uniq,
-      sources: [...new Set(uniq.map((m) => m.source))] as SourceId[],
+      hnUrl: members.find((m) => m.hnUrl)?.hnUrl,
+      watch: members.find((m) => m.watch)?.watch,
+      sources: [...new Set(members.map((m) => m.source))] as SourceId[],
       domains: [...domains],
       isNew: known.length === 0 && !tooOld,
       firstSeen,
@@ -358,6 +432,9 @@ export function updateState(state: RadarState, clusters: Cluster[], today: strin
       rec.kind = o.kind;
       rec.lastSeen = today;
       if (o.createdAt) rec.createdAt = o.createdAt;
+      // Only items the radar itself reported are re-measured later; keep what is needed to render them.
+      if (!rec.backfilled && o.description) rec.description = o.description;
+      if (!rec.backfilled && o.extra) rec.extra = o.extra;
       if (!rec.sources.includes(o.source)) rec.sources.push(o.source);
       for (const d of c.domains) if (!rec.domains.includes(d)) rec.domains.push(d);
       if (o.metric != null) {
@@ -373,4 +450,31 @@ export function updateState(state: RadarState, clusters: Cluster[], today: strin
     if (dayDiff(today, rec.lastSeen) > PRUNE_AFTER_DAYS) delete state.entities[k];
   }
   state.updated = today;
+}
+
+// ---------------------------------------------------------------------------
+// Follow-up tracking
+//
+// Search only returns repos created in the last 14 days and papers from the last
+// 2 days, so without this an item's growth could never be measured after it left
+// the window — "heating up" would be limited to whatever search happens to return.
+// ---------------------------------------------------------------------------
+
+/** Repos/models the radar first reported within `trackDays` and did not observe today. */
+export function trackedRecords(
+  state: RadarState,
+  today: string,
+  trackDays: number,
+  observedToday: Set<EntityKey>,
+): Array<{ key: EntityKey; rec: EntityRecord }> {
+  return Object.entries(state.entities)
+    .filter(
+      ([k, r]) =>
+        !r.backfilled &&
+        (r.kind === "repo" || r.kind === "model") &&
+        !observedToday.has(k) &&
+        dayDiff(today, r.firstSeen) <= trackDays &&
+        dayDiff(today, r.firstSeen) > 0,
+    )
+    .map(([key, rec]) => ({ key, rec }));
 }

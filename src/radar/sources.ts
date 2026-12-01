@@ -12,11 +12,13 @@
  */
 
 import { sleep } from "../date.ts";
-import type { DomainConfig, LabFeed, Observation, RadarSettings } from "./types.ts";
+import type { DomainConfig, EntityRecord, LabFeed, Observation, RadarSettings } from "./types.ts";
 
 export interface SourceResult {
   observations: Observation[];
   errors: string[];
+  /** Items deliberately dropped (e.g. suspected star farming), shown in the report for transparency. */
+  filtered?: Array<{ title: string; url: string; reason: string }>;
 }
 
 /** Models with fewer downloads are dropped as noise. */
@@ -50,6 +52,7 @@ interface GhSearchItem {
   html_url: string;
   description: string | null;
   stargazers_count: number;
+  forks_count?: number;
   created_at: string;
   language: string | null;
   topics?: string[];
@@ -63,19 +66,82 @@ export function buildGithubQueries(d: DomainConfig, since: string, minStars: num
   ];
 }
 
-export async function fetchGithubNewRepos(s: RadarSettings, now = new Date()): Promise<SourceResult> {
+/**
+ * Star-farmed lure repos (fake "SDKs" whose README says to run a PowerShell
+ * one-liner, kept fresh by an hourly self-commit workflow) collect a few hundred
+ * bought stars and no forks. Real projects that people actually try get forked.
+ * Verified on 2026-12-01: both lure repos in that day's report had 0 forks with
+ * 165+ stars, while every legitimate new repo of similar size had forks.
+ */
+export function spamReason(stars: number, forks: number | undefined): string | null {
+  if (forks == null) return null;
+  if (stars >= 50 && forks === 0) return `${stars}★ / 0 forks`;
+  if (stars >= 150 && forks / stars < 0.01) return `${stars}★ / ${forks} forks`;
+  return null;
+}
+
+interface GithubJob {
+  q: string;
+  sort: "stars" | "updated";
+  perPage: number;
+  domainId?: string;
+  /** Watched-org query: no star threshold, no spam filter (brand-new repos have no forks yet). */
+  orgWatch?: boolean;
+}
+
+export function buildGithubJobs(s: RadarSettings, since: string, orgsOnly = false): GithubJob[] {
+  const jobs: GithubJob[] = orgsOnly
+    ? []
+    : s.domains.flatMap((d) =>
+        buildGithubQueries(d, since, s.githubMinStars).map((q) => ({
+          q,
+          sort: "stars" as const,
+          perPage: 30,
+          domainId: d.id,
+        })),
+      );
+  // Domain-agnostic: ~30% of hot new repos carry no topics at all (2026-12-01 sample:
+  // 30 of 100), e.g. open-embodied/deephand (456★) — only a keyword pass over
+  // the top new repos finds them. Also feeds the "outside your domains" section.
+  if (!orgsOnly)
+    jobs.push({
+      q: `created:>${since} stars:>=${Math.max(50, s.githubMinStars)}`,
+      sort: "stars",
+      perPage: 100,
+    });
+  const orgs = [...new Set(s.watch.flatMap((w) => w.githubOrgs))];
+  // `user:` matches orgs too, and several qualifiers are OR-ed; the q limit is 256 chars.
+  for (let i = 0, chunk: string[] = []; i <= orgs.length; i++) {
+    const next = orgs[i];
+    const q = (c: string[]) => `${c.map((o) => `user:${o}`).join(" ")} created:>${since}`;
+    if (next && q([...chunk, next]).length <= 250) {
+      chunk.push(next);
+      continue;
+    }
+    if (chunk.length) jobs.push({ q: q(chunk), sort: "updated", perPage: 50, orgWatch: true });
+    chunk = next ? [next] : [];
+  }
+  return jobs;
+}
+
+export async function fetchGithubNewRepos(
+  s: RadarSettings,
+  now = new Date(),
+  orgsOnly = false,
+): Promise<SourceResult> {
   const out = new Map<string, Observation>();
   const errors: string[] = [];
+  const filtered: NonNullable<SourceResult["filtered"]> = [];
   let token = process.env["GITHUB_TOKEN"];
   const since = daysAgoIso(s.githubWindowDays, now);
+  const watchByOrg = new Map(s.watch.flatMap((w) => w.githubOrgs.map((o) => [o.toLowerCase(), w] as const)));
 
   // The search API allows 30 req/min authenticated, 10 unauthenticated.
-  const jobs = s.domains.flatMap((d) =>
-    buildGithubQueries(d, since, s.githubMinStars).map((q) => ({ d, q })),
-  );
-  for (const [i, { d, q }] of jobs.entries()) {
+  for (const [i, job] of buildGithubJobs(s, since, orgsOnly).entries()) {
     if (i > 0) await sleep(token ? 2_200 : 6_500);
-    const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=30`;
+    const url =
+      `https://api.github.com/search/repositories?q=${encodeURIComponent(job.q)}` +
+      `&sort=${job.sort}&order=desc&per_page=${job.perPage}`;
     try {
       const headers: Record<string, string> = { Accept: "application/vnd.github+json", "User-Agent": UA };
       if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -88,7 +154,7 @@ export async function fetchGithubNewRepos(s: RadarSettings, now = new Date()): P
         resp = await fetch(url, { headers });
       }
       if (!resp.ok) {
-        errors.push(`github "${q}": HTTP ${resp.status}`);
+        errors.push(`github "${job.q}": HTTP ${resp.status}`);
         continue;
       }
       const body = (await resp.json()) as { items?: GhSearchItem[] };
@@ -96,10 +162,19 @@ export async function fetchGithubNewRepos(s: RadarSettings, now = new Date()): P
         const key = githubKey(it.html_url)!;
         const prev = out.get(key);
         if (prev) {
-          if (!prev.fetchedFor.includes(d.id)) prev.fetchedFor.push(d.id);
+          if (job.domainId && !prev.fetchedFor.includes(job.domainId)) prev.fetchedFor.push(job.domainId);
           continue;
         }
+        if (!job.orgWatch) {
+          const reason = spamReason(it.stargazers_count, it.forks_count);
+          if (reason) {
+            if (!filtered.some((f) => f.url === it.html_url))
+              filtered.push({ title: it.full_name, url: it.html_url, reason });
+            continue;
+          }
+        }
         const topics = it.topics ?? [];
+        const w = watchByOrg.get(it.full_name.split("/")[0]!.toLowerCase());
         out.set(key, {
           key,
           kind: "repo",
@@ -111,15 +186,21 @@ export async function fetchGithubNewRepos(s: RadarSettings, now = new Date()): P
           createdAt: it.created_at,
           links: [],
           matchText: `${it.full_name} ${it.description ?? ""} ${topics.join(" ")}`,
-          fetchedFor: [d.id],
+          fetchedFor: job.domainId ? [job.domainId] : [],
           extra: it.language ?? undefined,
+          ...(w ? { watch: w.name, defaultDomains: w.domains } : {}),
         });
       }
     } catch (err) {
-      errors.push(`github "${q}": ${String(err)}`);
+      errors.push(`github "${job.q}": ${String(err)}`);
     }
   }
-  return { observations: [...out.values()], errors };
+  // A repo can be filtered by one query and kept by none — but never both kept and listed as filtered.
+  return {
+    observations: [...out.values()],
+    errors,
+    filtered: filtered.filter((f) => !out.has(githubKey(f.url)!)),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -353,7 +434,9 @@ export async function fetchLabFeeds(s: RadarSettings, now = new Date()): Promise
           errors.push(`feed ${f.name}: HTTP ${resp.status}`);
           return [];
         }
-        return parseFeed(await resp.text())
+        const items = parseFeed(await resp.text());
+        if (!items.length) errors.push(`feed ${f.name}: 0 items parsed (blocked, empty or format changed)`);
+        return items
           .filter((it) => {
             const t = it.published ? Date.parse(it.published) : NaN;
             return Number.isFinite(t) && t >= cutoff;
@@ -378,4 +461,367 @@ export async function fetchLabFeeds(s: RadarSettings, now = new Date()): Promise
     }),
   );
   return { observations: results.flat(), errors };
+}
+
+// ---------------------------------------------------------------------------
+// Watched Hugging Face authors: new uploads before they trend
+//
+// A big lab's model has ~0 likes on day one, so the trending list only shows it
+// days later (2026-11-27: tencent/Hy-Embodied-Apexio-1.0, 0 likes, absent from
+// trending). Listing the author's newest uploads closes that gap.
+// ---------------------------------------------------------------------------
+
+/** Quantizations/conversions of an existing model are not launches. */
+const DERIVATIVE_NAME = /(gguf|ggml|awq|gptq|mlx|fp8|int4|int8|bnb|exl2|onnx|-\d+bit)$/i;
+
+export async function fetchHfAuthorModels(s: RadarSettings, now = new Date()): Promise<SourceResult> {
+  const out: Observation[] = [];
+  const errors: string[] = [];
+  const cutoff = now.getTime() - s.githubWindowDays * 86_400_000;
+  for (const w of s.watch) {
+    for (const author of w.hfAuthors) {
+      try {
+        const resp = await fetch(
+          `https://huggingface.co/api/models?author=${encodeURIComponent(author)}&sort=createdAt&direction=-1&limit=20`,
+          { headers: { "User-Agent": UA } },
+        );
+        if (!resp.ok) {
+          errors.push(`hf-author ${author}: HTTP ${resp.status}`);
+          continue;
+        }
+        for (const m of (await resp.json()) as HfModel[]) {
+          if (!m.createdAt || Date.parse(m.createdAt) < cutoff) continue;
+          if (DERIVATIVE_NAME.test(m.id) || (m.tags ?? []).some((t) => t.startsWith("base_model:"))) continue;
+          out.push({ ...modelToObservation(m), watch: w.name, defaultDomains: w.domains });
+        }
+      } catch (err) {
+        errors.push(`hf-author ${author}: ${String(err)}`);
+      }
+    }
+  }
+  return { observations: out, errors };
+}
+
+// ---------------------------------------------------------------------------
+// Watched sitemaps: closed-source launches
+//
+// World Labs announced Atlas (2026-09-01) and Frameboy (2026-11-05) with no repo,
+// weights or RSS; both were new URLs in worldlabs.ai/sitemap.xml
+// (/blog/atlas, /blog/atlas-realtime). Its <lastmod> is the site build time for
+// every URL, so "a URL we have not seen before" is the only reliable signal.
+// ---------------------------------------------------------------------------
+
+/** Paths that are never launches, and locale copies (/es/, /ja/, /zh-cn/ …). */
+const JUNK_PATH =
+  /^\/(?:[a-z]{2}(?:-[a-z]{2,4})?\/|legal|privacy|terms|careers|jobs|cookie|security|press-kit|brand|contact|login|signup|pricing)/i;
+
+export function sitemapUrls(xml: string): { urls: string[]; children: string[] } {
+  const locs = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => decodeEntities(m[1]!));
+  return /<sitemapindex[\s>]/i.test(xml) ? { urls: [], children: locs } : { urls: locs, children: [] };
+}
+
+export function isLaunchPath(url: string, prefixes: string[]): boolean {
+  let p: string;
+  try {
+    p = new URL(url).pathname;
+  } catch {
+    return false;
+  }
+  if (p === "/" || JUNK_PATH.test(p)) return false;
+  if (!prefixes.length) return true;
+  // The index page itself (/blog/) is not a post.
+  return prefixes.some((pre) => p.startsWith(pre) && p.replace(/\/$/, "") !== pre.replace(/\/$/, ""));
+}
+
+export function titleFromSlug(url: string): string {
+  const slug = new URL(url).pathname.replace(/\/$/, "").split("/").pop() ?? url;
+  return decodeURIComponent(slug)
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function siteKey(url: string): string {
+  return `url:${url
+    .replace(/^https?:\/\/(www\.)?/, "")
+    .replace(/[?#].*$/, "")
+    .replace(/\/$/, "")}`;
+}
+
+async function getText(url: string): Promise<string> {
+  const resp = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow" });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.text();
+}
+
+/** Page title for a newly discovered URL (og:title, then <title>), falling back to the slug. */
+export async function pageTitle(url: string): Promise<{ title: string; description: string }> {
+  try {
+    const html = (await getText(url)).slice(0, 200_000);
+    const meta = (name: string) =>
+      html.match(new RegExp(`<meta[^>]+(?:property|name)="${name}"[^>]+content="([^"]*)"`, "i"))?.[1];
+    const title = meta("og:title") ?? html.match(/<title[^>]*>([^<]*)/i)?.[1];
+    return {
+      // Strip a trailing " | Site" / " — Site" / " - Site" (spaces required: "Real-time" must survive).
+      title: decodeEntities(title ?? "").replace(/\s+[|–—-]\s+[^|–—]+$/, "") || titleFromSlug(url),
+      description: clip(decodeEntities(meta("og:description") ?? meta("description") ?? ""), 200),
+    };
+  } catch {
+    return { title: titleFromSlug(url), description: "" };
+  }
+}
+
+/**
+ * All launch-like URLs currently in each watched sitemap. Novelty is decided
+ * later against memory; `isKnown` lets us fetch page titles only for new URLs.
+ */
+export async function fetchWatchSitemaps(
+  s: RadarSettings,
+  /** Whether a URL is already known, or its sitemap has not been baselined yet (no title fetch needed). */
+  isKnown: (key: string, baselineId: string) => boolean,
+  maxTitleFetches = 15,
+): Promise<SourceResult> {
+  const out: Observation[] = [];
+  const errors: string[] = [];
+  let titleFetches = 0;
+  for (const w of s.watch) {
+    if (!w.sitemap) continue;
+    try {
+      const parsed = sitemapUrls(await getText(w.sitemap));
+      let urls = parsed.urls;
+      const children = parsed.children;
+      // One level of sitemap index is enough for every site checked; skip obvious non-content children.
+      for (const c of children
+        .filter((c) => !/(image|video|product|tag|author|categor)/i.test(c))
+        .slice(0, 8)) {
+        urls = urls.concat(sitemapUrls(await getText(c)).urls);
+      }
+      const launchUrls = new Set(urls.filter((u) => isLaunchPath(u, w.sitemapPrefixes)));
+      // A blocked fetch (e.g. Wayve answers 202 with an empty body to bots) or a
+      // site redesign looks exactly like "no new posts" unless it is reported.
+      if (!launchUrls.size) {
+        errors.push(`sitemap ${w.name}: 0 pages found (blocked, empty or layout changed)`);
+        continue;
+      }
+      for (const url of launchUrls) {
+        const key = siteKey(url);
+        let title = titleFromSlug(url);
+        let description = "";
+        if (!isKnown(key, `sitemap:${w.sitemap}`) && titleFetches < maxTitleFetches) {
+          titleFetches++;
+          ({ title, description } = await pageTitle(url));
+        }
+        out.push({
+          key,
+          kind: "post",
+          source: "site",
+          title,
+          url,
+          description,
+          links: [],
+          matchText: `${title} ${description} ${url}`,
+          fetchedFor: [],
+          extra: w.name,
+          watch: w.name,
+          defaultDomains: w.domains,
+          // Tag the observation with its sitemap so first-time sources can be baselined.
+          baselineId: `sitemap:${w.sitemap}`,
+        });
+      }
+    } catch (err) {
+      errors.push(`sitemap ${w.name}: ${String(err)}`);
+    }
+  }
+  return { observations: out, errors };
+}
+
+// ---------------------------------------------------------------------------
+// Hacker News: launches discussed before anything else picks them up
+//
+// The original HN report keeps the top 30 AI stories by points. Frameboy's HN
+// post (2026-11-05) had 2 points and linked to x.com/theworldlabs — invisible by
+// score, but an Algolia query for the X handle matches the story URL.
+// ---------------------------------------------------------------------------
+
+interface HnHit {
+  objectID: string;
+  title?: string;
+  url?: string | null;
+  points?: number;
+  created_at?: string;
+  num_comments?: number;
+}
+
+/**
+ * Algolia's relevance search is fuzzy: "World Labs" matched any story containing
+ * "world" or "labs" (a nuclear-plant article, Show HN puzzles) on 2026-12-01. A
+ * watch hit must contain the query as a phrase in its title or URL; spaces in the
+ * query may appear as nothing, "-", "_" or "." (theworldlabs, world-labs).
+ */
+export function mentionsPhrase(text: string, query: string): boolean {
+  const body = query
+    .trim()
+    .split(/\s+/)
+    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("[\\s._-]?");
+  return new RegExp(`(?<![a-z0-9])${body}(?![a-z0-9])`, "i").test(text);
+}
+
+/** Map a story URL to the entity it is about, so HN merges with GitHub/HF/paper rows. */
+export function keyForUrl(url: string): { key: string; kind: Observation["kind"] } {
+  const gh = githubKey(url);
+  if (gh && /github\.com\/[^/]+\/[^/]+\/?(?:$|[?#]|tree\/|blob\/)/i.test(url))
+    return { key: gh, kind: "repo" };
+  const arx = url.match(/(?:arxiv\.org\/(?:abs|pdf)\/|huggingface\.co\/papers\/)(\d{4}\.\d{4,5})/);
+  if (arx) return { key: `arxiv:${arx[1]}`, kind: "paper" };
+  const hf = url.match(
+    /huggingface\.co\/(?!papers\/|datasets\/|spaces\/|blog\/)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/,
+  );
+  if (hf) return { key: `hf:${hf[1]!.toLowerCase()}`, kind: "model" };
+  return { key: siteKey(url), kind: "post" };
+}
+
+export async function fetchHn(s: RadarSettings, now = new Date(), hours = 48): Promise<SourceResult> {
+  const out = new Map<string, Observation>();
+  const errors: string[] = [];
+  const since = Math.floor(now.getTime() / 1000) - hours * 3600;
+  const jobs: Array<{ q: string; watch?: (typeof s.watch)[number]; domainId?: string }> = [
+    ...s.watch.flatMap((w) => w.hnQueries.map((q) => ({ q, watch: w }))),
+    // Each domain's first two literal keywords (regex keywords cannot be sent to Algolia).
+    ...s.domains.flatMap((d) =>
+      d.keywords
+        .filter((k) => !k.startsWith("/"))
+        .slice(0, 2)
+        .map((q) => ({ q, domainId: d.id })),
+    ),
+  ];
+  await Promise.all(
+    jobs.map(async (job) => {
+      const url =
+        `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(`"${job.q}"`)}` +
+        `&advancedSyntax=true&typoTolerance=false&tags=story&hitsPerPage=30` +
+        `&numericFilters=${encodeURIComponent(`created_at_i>${since}`)}`;
+      try {
+        const resp = await fetch(url, { headers: { "User-Agent": UA } });
+        if (!resp.ok) {
+          errors.push(`hn "${job.q}": HTTP ${resp.status}`);
+          return;
+        }
+        for (const h of ((await resp.json()) as { hits?: HnHit[] }).hits ?? []) {
+          if (!h.title) continue;
+          if (!mentionsPhrase(`${h.title} ${h.url ?? ""}`, job.q)) continue;
+          const points = h.points ?? 0;
+          // Watch hits are kept at any score: a 2-point post about a watched company is still a launch signal.
+          if (!job.watch && points < s.hnMinPoints) continue;
+          const target = h.url || `https://news.ycombinator.com/item?id=${h.objectID}`;
+          const { key, kind } = keyForUrl(target);
+          const prev = out.get(key);
+          if (prev) {
+            if (job.domainId && !prev.fetchedFor.includes(job.domainId)) prev.fetchedFor.push(job.domainId);
+            continue;
+          }
+          out.set(key, {
+            key,
+            kind,
+            source: "hn",
+            title: h.title,
+            url: target,
+            description: `HN: ${points} points · ${h.num_comments ?? 0} comments`,
+            // HN points are not comparable with stars/likes; keep them out of velocity.
+            createdAt: h.created_at,
+            links: [],
+            matchText: `${h.title} ${target}`,
+            // A domain-keyword hit is only a candidate; the keyword classifier decides.
+            fetchedFor: [],
+            extra: `HN ${points}`,
+            hnUrl: `https://news.ycombinator.com/item?id=${h.objectID}`,
+            hnPoints: points,
+            ...(job.watch ? { watch: job.watch.name, defaultDomains: job.watch.domains } : {}),
+          });
+        }
+      } catch (err) {
+        errors.push(`hn "${job.q}": ${String(err)}`);
+      }
+    }),
+  );
+  return { observations: [...out.values()], errors };
+}
+
+// ---------------------------------------------------------------------------
+// Re-measuring tracked items
+// ---------------------------------------------------------------------------
+
+export interface TrackedItem {
+  key: string;
+  rec: EntityRecord;
+}
+
+function trackedObservation(t: TrackedItem, metric: number): Observation {
+  return {
+    key: t.key,
+    kind: t.rec.kind,
+    source: t.rec.kind === "repo" ? "github" : "hf-models",
+    title: t.rec.title,
+    url: t.rec.url,
+    description: t.rec.description ?? "",
+    metric,
+    createdAt: t.rec.createdAt,
+    links: [],
+    // Classified when first seen; reuse that rather than re-deriving from a stored summary.
+    matchText: "",
+    fetchedFor: [...t.rec.domains],
+    extra: t.rec.extra,
+  };
+}
+
+/** Current stars (GraphQL, 100 repos per call; needs a token) and likes (HF, one call per model, capped). */
+export async function fetchTracked(items: TrackedItem[], maxModels = 40): Promise<SourceResult> {
+  const out: Observation[] = [];
+  const errors: string[] = [];
+  const repos = items.filter((t) => t.key.startsWith("gh:"));
+  const models = items.filter((t) => t.key.startsWith("hf:")).slice(0, maxModels);
+  const token = process.env["GITHUB_TOKEN"];
+  if (repos.length && !token)
+    errors.push(`tracking: ${repos.length} repos not re-measured (GraphQL needs GITHUB_TOKEN)`);
+  for (let i = 0; token && i < repos.length; i += 100) {
+    const batch = repos.slice(i, i + 100);
+    const fields = batch
+      .map((t, j) => {
+        const [owner, name] = t.key.slice(3).split("/");
+        return `r${j}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { stargazerCount }`;
+      })
+      .join("\n");
+    try {
+      const resp = await fetch("https://api.github.com/graphql", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "User-Agent": UA },
+        body: JSON.stringify({ query: `query {\n${fields}\n}` }),
+      });
+      if (!resp.ok) {
+        errors.push(`tracking github: HTTP ${resp.status}`);
+        continue;
+      }
+      const data =
+        ((await resp.json()) as { data?: Record<string, { stargazerCount: number } | null> }).data ?? {};
+      batch.forEach((t, j) => {
+        const r = data[`r${j}`];
+        if (r) out.push(trackedObservation(t, r.stargazerCount));
+      });
+    } catch (err) {
+      errors.push(`tracking github: ${String(err)}`);
+    }
+  }
+  await Promise.all(
+    models.map(async (t) => {
+      try {
+        const resp = await fetch(
+          `https://huggingface.co/api/models/${t.rec.url.replace(/^https:\/\/huggingface\.co\//, "") || t.key.slice(3)}`,
+          { headers: { "User-Agent": UA } },
+        );
+        if (resp.ok) out.push(trackedObservation(t, ((await resp.json()) as HfModel).likes ?? 0));
+      } catch {
+        /* a model that cannot be re-measured today is simply not shown under "heating up" */
+      }
+    }),
+  );
+  return { observations: out, errors };
 }

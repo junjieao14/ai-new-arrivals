@@ -12,7 +12,15 @@ import type { Lang } from "../i18n.ts";
 /** Canonical entity key: `gh:owner/repo`, `hf:org/model`, `arxiv:2611.12345`, `url:https://…`. */
 export type EntityKey = string;
 
-export type SourceId = "github" | "hf-papers" | "hf-models" | "lab-feed";
+export type SourceId =
+  | "github"
+  | "hf-papers"
+  | "hf-models"
+  | "lab-feed"
+  /** New page in a watched company's sitemap (covers closed-source launches). */
+  | "site"
+  /** Hacker News story (any score) matching a watch query or a domain keyword. */
+  | "hn";
 
 export type EntityKind = "repo" | "paper" | "model" | "post";
 
@@ -36,6 +44,15 @@ export interface Observation {
   fetchedFor: string[];
   /** HF only: the model this one was fine-tuned/quantized/adapted from. */
   baseModel?: EntityKey;
+  /** Watch-list entry that produced this observation (company/lab name). */
+  watch?: string;
+  /** Watch-source id when this source must be baselined on first sight (sitemaps). */
+  baselineId?: string;
+  /** HN discussion link and score, when the observation came from Hacker News. */
+  hnUrl?: string;
+  hnPoints?: number;
+  /** Domains to assume when no keyword matches (a focused company's pages). */
+  defaultDomains?: string[];
   /** Free-form extra label shown in the table (language, pipeline tag, org, feed name). */
   extra?: string;
 }
@@ -53,6 +70,26 @@ export interface DomainConfig {
   hfPipelineTags: string[];
 }
 
+/**
+ * A company or lab watched directly, whether or not it open-sources anything.
+ * Every field is optional; each one adds a way to notice a launch on day one.
+ */
+export interface WatchEntry {
+  name: string;
+  /** Domains assumed for its items when no keyword matches; leave empty for broad orgs. */
+  domains: string[];
+  /** Sitemap (or sitemap index) whose NEW URLs are treated as launches. */
+  sitemap?: string;
+  /** Only URLs whose path starts with one of these count (e.g. /blog/). Empty = all except junk. */
+  sitemapPrefixes: string[];
+  /** GitHub users/orgs whose newly created repos are reported regardless of stars or topics. */
+  githubOrgs: string[];
+  /** Hugging Face authors whose newly uploaded models are reported before they trend. */
+  hfAuthors: string[];
+  /** Hacker News search terms: company name, X handle (matches story URLs), product names. */
+  hnQueries: string[];
+}
+
 export interface LabFeed {
   name: string;
   url: string;
@@ -67,8 +104,13 @@ export interface RadarSettings {
   paperDays: number;
   /** Feed items older than this are ignored even if unseen (protects the first run). */
   feedMaxAgeDays: number;
+  /** Hacker News stories below this score are ignored (watch-query hits are exempt). */
+  hnMinPoints: number;
+  /** Items first seen within this many days keep being re-measured after they drop out of search. */
+  trackDays: number;
   domains: DomainConfig[];
   labFeeds: LabFeed[];
+  watch: WatchEntry[];
 }
 
 export interface EntityRecord {
@@ -83,14 +125,22 @@ export interface EntityRecord {
   /** CST date → metric value. Trimmed to the last METRIC_HISTORY_DAYS entries. */
   metrics: Record<string, number>;
   createdAt?: string;
-  /** True when firstSeen came from scanning old digests rather than a radar run. */
+  /** True when firstSeen came from scanning old digests or a watch baseline rather than a radar run. */
   backfilled?: boolean;
+  /** Kept for items still being tracked, so they can be rendered when re-measured. */
+  description?: string;
+  extra?: string;
 }
 
 export interface RadarState {
   version: 1;
   updated: string;
   entities: Record<EntityKey, EntityRecord>;
+  /**
+   * Watch sources whose current contents were recorded as known (source id → date).
+   * A sitemap's first fetch lists years of pages; they become the baseline, not news.
+   */
+  baselines?: Record<string, string>;
 }
 
 /** A group of observations that refer to the same thing, after link-merging. */
@@ -106,6 +156,12 @@ export interface Cluster {
   firstSeen: string;
   /** Metric growth per day of the primary member (stars/day, likes/day, upvotes). */
   velocity: number;
+  /** Hacker News discussion of any member. */
+  hnUrl?: string;
+  /** Watch-list entry behind any member. */
+  watch?: string;
+  /** Earlier hourly alert for this cluster, if any (ISO time). */
+  alertedAt?: string;
   /** Whether velocity came from two snapshots (true) or was estimated from age (false). */
   velocityMeasured: boolean;
   /** Kind of the member the velocity came from. */

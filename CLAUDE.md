@@ -158,7 +158,9 @@ Files written to `digests/YYYY-MM-DD/`:
 | `src/radar/domains.ts` | `radar:` section of `config.yml` (defaults built in), keyword → domain matching (`/regex/` or literal) |
 | `src/radar/sources.ts` | Fetchers: GitHub repos **created** in the window (per domain topic/query, sequential, throttled for the search API, falls back to anonymous on 401), HF Daily Papers, HF trending models (`foldDerivatives` folds fine-tunes into a trending base), lab RSS/Atom (`parseFeed`) |
 | `src/radar/state.ts` | Memory: `backfillFromDigests` (links) + `markMentionedInDigests` (names) seed what is already known; `buildClusters` merges linked keys (paper → repo, model → arxiv) with union-find and computes novelty, velocity and score; `updateState` records snapshots and prunes |
-| `src/radar/render.ts` | Deterministic zh/en Markdown (`selectSections`, `renderReport`) and notification lines (`radarHighlights`) |
+| `src/radar/render.ts` | Deterministic zh/en Markdown (`selectSections`, `renderReport`, `launchLine`), `cell()` escaping for all third-party text, notification lines (`radarHighlights`) |
+| `src/radar/briefing.ts` | Optional LLM briefing: untrusted-data fencing (`buildBriefingPrompt`) and output sanitizing (`sanitizeBriefing`) |
+| `src/radar/alerts.ts` | `pnpm radar:alert` hourly mode: fast sources only, writes `digests/radar-alerts.json`, never `radar-state.json` |
 | `src/radar/index.ts` | `runRadar()` orchestration; optional LLM briefing behind `RADAR_LLM=on` (lazy-imports `report.ts`) |
 
 Rules:
@@ -166,6 +168,11 @@ Rules:
 - `radar-state.json` is committed with `digests/` like `web-state.json`. Deleting it triggers a first run that re-seeds from past digests.
 - Name matching (`mentionNames`) skips short/common names on purpose: a false "known" hides one item, a false "new" erodes trust in the whole section.
 - Each GitHub topic/query is one search call. Keep the total under ~20 so the step stays within the search rate limit (30/min authenticated).
+- **Watch list** (`radar.watch`): sitemaps are baselined on first sight (`applyBaselines`); more than `MAX_NEW_PER_SITEMAP` unseen URLs in one run is treated as a fetch-shape change and re-baselined, never reported. A sitemap or feed that yields 0 items is reported as an error — a blocked source must not look like a quiet day (Wayve answers bots with 202 + empty body, so it is not in the defaults).
+- **HN watch queries** are sent as exact phrases and re-checked with `mentionsPhrase`: Algolia's relevance search otherwise matched "World Labs" to any story containing "world" or "labs".
+- **Star-farming filter** (`spamReason`): ≥50★ with 0 forks, or ≥150★ with forks/stars < 1%. Verified against two malware-lure repos (hourly self-bump workflow, PowerShell install line) that reached the 2026-12-01 report. Watched-org repos are exempt (brand-new repos have no forks). Filtered repos are listed by name, never linked.
+- **Alerts** (`selectAlerts`): an item already in `radar-state.json` is never alerted (the daily report covered it); broad orgs (watch entry without `domains`) alert only on a focus-domain match; a keyword-only HN thread needs ≥20 points.
+- **LLM briefing**: item text is third-party and may contain instructions. Keep it inside `<untrusted_items>` and always pass model output through `sanitizeBriefing` before publishing.
 
 ## Web UI & RSS Feed
 

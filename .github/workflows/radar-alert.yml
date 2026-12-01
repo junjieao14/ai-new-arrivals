@@ -1,0 +1,63 @@
+name: Radar hourly alerts
+
+# First-sighting alerts between daily digests. Only cheap, launch-shaped sources
+# (watched sitemaps / GitHub orgs / HF authors, Hacker News) — no LLM, no report.
+# Novelty is judged against digests/radar-state.json, which only the daily run
+# writes; this workflow only writes digests/radar-alerts.json.
+
+on:
+  schedule:
+    # Off the hour: GitHub delays and drops :00 scheduled runs under load.
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radar-alert
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check for new arrivals
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || '@agents_radar' }}
+        run: pnpm radar:alert
+
+      - name: Commit alert log
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add digests/radar-alerts.json 2>/dev/null || exit 0
+          if git diff --cached --quiet; then
+            echo "No new alerts"
+            exit 0
+          fi
+          git commit -m "chore: radar alerts"
+          # The daily digest may push at the same time; retry the rebase a few times.
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

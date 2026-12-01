@@ -114,6 +114,8 @@ radar:
   github_min_stars: 15
   paper_days: 2 # days of Hugging Face Daily Papers to scan
   feed_max_age_days: 3 # ignore lab posts older than this, even if unseen
+  hn_min_points: 5 # HN stories below this are ignored (watch-query hits are exempt)
+  track_days: 30 # keep re-measuring reported repos/models for this long ("heating up")
 
   domains:
     - id: world-model
@@ -134,6 +136,7 @@ radar:
       name: { zh: 视频生成, en: Video Generation }
       icon: "🎬"
       github_topics: [video-generation, text-to-video, image-to-video, video-diffusion]
+      github_queries: ['"video generation"', '"text-to-video"']
       keywords:
         - video generation
         - video generator
@@ -150,6 +153,8 @@ radar:
       name: { zh: 具身智能, en: Embodied AI }
       icon: "🤖"
       github_topics: [embodied-ai, vision-language-action, robot-learning, humanoid-robot]
+      # ~30% of hot new repos have no topics at all; free-text queries catch those.
+      github_queries: [embodied, humanoid, '"vision-language-action"']
       keywords:
         - embodied
         - vision-language-action
@@ -159,7 +164,6 @@ radar:
         - /(robotic|dexterous) manipulation/
         - locomotion
         - sim-to-real
-        - physical ai
       hf_pipeline_tags: [robotics]
 
   # Research-lab blogs not covered by the Anthropic/OpenAI web report.
@@ -170,3 +174,69 @@ radar:
     - { name: NVIDIA Blog, url: "https://blogs.nvidia.com/feed/" }
     - { name: Mistral AI, url: "https://mistral.ai/rss.xml" }
     - { name: Berkeley AI Research, url: "https://bair.berkeley.edu/blog/feed.xml" }
+
+  # Companies and labs watched directly — the only way to see closed-source
+  # launches (World Labs' Atlas and Frameboy shipped with no repo, weights or RSS,
+  # but both were new URLs in worldlabs.ai/sitemap.xml on launch day).
+  #   sitemap          new URLs = launches; the first fetch is recorded as baseline
+  #   sitemap_prefixes only count paths under these (e.g. /blog/); default: all but legal/locale pages
+  #   github_orgs      new repos reported on day one, regardless of stars or topics
+  #   hf_authors       new model uploads reported before they reach the trending list
+  #   hn_queries       HN search terms at ANY score; an X handle matches stories linking to its tweets
+  #   domains          assumed when an item matches no keyword; leave empty for broad orgs
+  watch:
+    - name: World Labs
+      domains: [world-model]
+      sitemap: "https://www.worldlabs.ai/sitemap.xml"
+      sitemap_prefixes: [/blog/]
+      hn_queries: [theworldlabs, World Labs]
+    - name: Odyssey
+      domains: [world-model]
+      sitemap: "https://odyssey.world/sitemap.xml"
+      hn_queries: [Odyssey world model]
+    - name: Decart
+      domains: [world-model]
+      # Decart's sitemap lists product pages (/lucy, /oasis), not posts: a new page is a launch.
+      sitemap: "https://www.decart.ai/sitemap.xml"
+      hn_queries: [Decart AI]
+    - name: NVIDIA Cosmos
+      domains: [world-model]
+      github_orgs: [nvidia-cosmos]
+    - name: Runway
+      domains: [video-gen]
+      sitemap: "https://runwayml.com/sitemap.xml"
+      sitemap_prefixes: [/news/, /research/]
+      hn_queries: [runwayml]
+    - name: Luma AI
+      domains: [video-gen]
+      sitemap: "https://lumalabs.ai/sitemap.xml"
+      hn_queries: [Luma AI]
+    - name: Pika
+      domains: [video-gen]
+      sitemap: "https://www.pika.art/sitemap.xml"
+      sitemap_prefixes: [/blog/]
+    - name: Kling
+      domains: [video-gen]
+      sitemap: "https://www.kling.ai/sitemap.xml"
+      sitemap_prefixes: [/blog/]
+      github_orgs: [kwaivgi]
+    - name: Wan (Alibaba)
+      domains: [video-gen]
+      github_orgs: [Wan-Video]
+      hf_authors: [Wan-AI]
+    - name: Black Forest Labs
+      sitemap: "https://blackforestlabs.ai/sitemap.xml"
+      sitemap_prefixes: [/blog/]
+    - name: Figure
+      domains: [embodied]
+      sitemap: "https://www.figure.ai/sitemap.xml"
+      sitemap_prefixes: [/news/]
+    - name: Tencent Hunyuan
+      github_orgs: [Tencent-Hunyuan]
+      hf_authors: [tencent]
+    - name: ByteDance Seed
+      github_orgs: [ByteDance-Seed]
+      hf_authors: [ByteDance-Seed]
+    - name: Skywork
+      github_orgs: [SkyworkAI]
+      hf_authors: [Skywork]

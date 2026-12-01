@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
-import type { DomainConfig, LabFeed, RadarSettings } from "./types.ts";
+import type { DomainConfig, LabFeed, RadarSettings, WatchEntry } from "./types.ts";
 
 interface RawDomain {
   id?: string;
@@ -22,11 +22,24 @@ interface RawDomain {
   hf_pipeline_tags?: string[];
 }
 
+interface RawWatch {
+  name?: string;
+  domains?: string[];
+  sitemap?: string;
+  sitemap_prefixes?: string[];
+  github_orgs?: string[];
+  hf_authors?: string[];
+  hn_queries?: string[];
+}
+
 interface RawRadar {
   github_window_days?: number;
   github_min_stars?: number;
   paper_days?: number;
   feed_max_age_days?: number;
+  hn_min_points?: number;
+  track_days?: number;
+  watch?: RawWatch[];
   domains?: RawDomain[];
   lab_feeds?: Array<{ name?: string; url?: string }>;
 }
@@ -54,7 +67,7 @@ export const DEFAULT_DOMAINS: DomainConfig[] = [
     name: { zh: "视频生成", en: "Video Generation" },
     icon: "🎬",
     githubTopics: ["video-generation", "text-to-video", "image-to-video", "video-diffusion"],
-    githubQueries: [],
+    githubQueries: ['"video generation"', '"text-to-video"'],
     keywords: [
       "video generation",
       "video generator",
@@ -73,7 +86,7 @@ export const DEFAULT_DOMAINS: DomainConfig[] = [
     name: { zh: "具身智能", en: "Embodied AI" },
     icon: "🤖",
     githubTopics: ["embodied-ai", "vision-language-action", "robot-learning", "humanoid-robot"],
-    githubQueries: [],
+    githubQueries: ["embodied", "humanoid", '"vision-language-action"'],
     keywords: [
       "embodied",
       "vision-language-action",
@@ -83,7 +96,6 @@ export const DEFAULT_DOMAINS: DomainConfig[] = [
       "/(robotic|dexterous) manipulation/",
       "locomotion",
       "sim-to-real",
-      "physical ai",
     ],
     hfPipelineTags: ["robotics"],
   },
@@ -98,14 +110,103 @@ export const DEFAULT_LAB_FEEDS: LabFeed[] = [
   { name: "Berkeley AI Research", url: "https://bair.berkeley.edu/blog/feed.xml" },
 ];
 
+function watch(w: Partial<WatchEntry> & { name: string }): WatchEntry {
+  return { domains: [], sitemapPrefixes: [], githubOrgs: [], hfAuthors: [], hnQueries: [], ...w };
+}
+
+/**
+ * Companies and labs watched directly. Every endpoint here was checked to
+ * respond (sitemaps list their blog/news pages; GitHub/HF accounts exist).
+ */
+export const DEFAULT_WATCH: WatchEntry[] = [
+  watch({
+    name: "World Labs",
+    domains: ["world-model"],
+    sitemap: "https://www.worldlabs.ai/sitemap.xml",
+    sitemapPrefixes: ["/blog/"],
+    hnQueries: ["theworldlabs", "World Labs"],
+  }),
+  watch({
+    name: "Odyssey",
+    domains: ["world-model"],
+    sitemap: "https://odyssey.world/sitemap.xml",
+    hnQueries: ["Odyssey world model"],
+  }),
+  watch({
+    name: "Decart",
+    domains: ["world-model"],
+    sitemap: "https://www.decart.ai/sitemap.xml",
+    hnQueries: ["Decart AI"],
+  }),
+  watch({
+    name: "Runway",
+    domains: ["video-gen"],
+    sitemap: "https://runwayml.com/sitemap.xml",
+    sitemapPrefixes: ["/news/", "/research/"],
+    hnQueries: ["runwayml"],
+  }),
+  watch({
+    name: "Luma AI",
+    domains: ["video-gen"],
+    sitemap: "https://lumalabs.ai/sitemap.xml",
+    hnQueries: ["Luma AI"],
+  }),
+  watch({
+    name: "Pika",
+    domains: ["video-gen"],
+    sitemap: "https://www.pika.art/sitemap.xml",
+    sitemapPrefixes: ["/blog/"],
+  }),
+  watch({
+    name: "Kling",
+    domains: ["video-gen"],
+    sitemap: "https://www.kling.ai/sitemap.xml",
+    sitemapPrefixes: ["/blog/"],
+    githubOrgs: ["kwaivgi"],
+  }),
+  watch({
+    name: "Black Forest Labs",
+    sitemap: "https://blackforestlabs.ai/sitemap.xml",
+    sitemapPrefixes: ["/blog/"],
+  }),
+  watch({
+    name: "Figure",
+    domains: ["embodied"],
+    sitemap: "https://www.figure.ai/sitemap.xml",
+    sitemapPrefixes: ["/news/"],
+  }),
+  watch({ name: "Tencent Hunyuan", githubOrgs: ["Tencent-Hunyuan"], hfAuthors: ["tencent"] }),
+  watch({ name: "ByteDance Seed", githubOrgs: ["ByteDance-Seed"], hfAuthors: ["ByteDance-Seed"] }),
+  watch({ name: "Wan (Alibaba)", domains: ["video-gen"], githubOrgs: ["Wan-Video"], hfAuthors: ["Wan-AI"] }),
+  watch({ name: "NVIDIA Cosmos", domains: ["world-model"], githubOrgs: ["nvidia-cosmos"] }),
+  watch({ name: "Skywork", githubOrgs: ["SkyworkAI"], hfAuthors: ["Skywork"] }),
+];
+
 export const DEFAULT_RADAR: RadarSettings = {
   githubWindowDays: 14,
   githubMinStars: 15,
   paperDays: 2,
   feedMaxAgeDays: 3,
+  hnMinPoints: 5,
+  trackDays: 30,
   domains: DEFAULT_DOMAINS,
   labFeeds: DEFAULT_LAB_FEEDS,
+  watch: DEFAULT_WATCH,
 };
+
+export function parseWatch(w: RawWatch): WatchEntry | null {
+  if (!w?.name) return null;
+  const sitemap = typeof w.sitemap === "string" && w.sitemap.startsWith("http") ? w.sitemap : undefined;
+  return watch({
+    name: w.name,
+    domains: strList(w.domains),
+    ...(sitemap ? { sitemap } : {}),
+    sitemapPrefixes: strList(w.sitemap_prefixes),
+    githubOrgs: strList(w.github_orgs),
+    hfAuthors: strList(w.hf_authors),
+    hnQueries: strList(w.hn_queries),
+  });
+}
 
 function strList(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
@@ -147,8 +248,13 @@ export function parseRadar(raw: RawRadar | undefined): RadarSettings {
     githubMinStars: posInt(raw.github_min_stars, DEFAULT_RADAR.githubMinStars),
     paperDays: posInt(raw.paper_days, DEFAULT_RADAR.paperDays),
     feedMaxAgeDays: posInt(raw.feed_max_age_days, DEFAULT_RADAR.feedMaxAgeDays),
+    hnMinPoints: posInt(raw.hn_min_points, DEFAULT_RADAR.hnMinPoints),
+    trackDays: posInt(raw.track_days, DEFAULT_RADAR.trackDays),
     domains: domains.length ? domains : DEFAULT_DOMAINS,
     labFeeds: Array.isArray(raw.lab_feeds) ? labFeeds : DEFAULT_LAB_FEEDS,
+    watch: Array.isArray(raw.watch)
+      ? raw.watch.map(parseWatch).filter((w): w is WatchEntry => w !== null)
+      : DEFAULT_WATCH,
   };
 }
 

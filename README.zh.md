@@ -197,12 +197,19 @@ LLM 负责过滤非 AI 项目，将结果按维度分类（AI 基础工具 / AI 
 | [Hugging Face Daily Papers](https://huggingface.co/papers) | 社区投票的每日论文，自带论文 → 代码仓库链接 |
 | Hugging Face 模型 | 按 `trendingScore` 排序，全站 + 各领域的 pipeline 标签；衍生模型（GGUF、微调）合并到基座模型计数 |
 | 实验室博客 RSS | Google DeepMind、Google Research、Hugging Face、NVIDIA、Mistral、BAIR（可在 `config.yml` 增删） |
+| 公司官网监控（`radar.watch`） | 站点地图里**新出现的网址**即视为发布，覆盖不开源的产品（World Labs 的 Atlas、Frameboy 都只发在官网）；第一次抓取记为基线 |
+| 机构新上传 | 关注的 GitHub 组织新建的仓库、Hugging Face 作者新上传的模型，**不看星数**，上线当天就能看到 |
+| Hacker News | 关注公司的名称和 X 账号（任意分数，按短语精确匹配），以及各领域关键词 |
 
 - **记忆**：`digests/radar-state.json` 记录每个仓库 / 模型 / 论文的首次出现日期和每日热度快照。首次运行时，用历史日报里的链接和名称做基线，已经报道过的东西不会再被当成新面孔。
 - **合并**：同一篇论文、它的代码仓库和 Hugging Face 权重会合并成一行；同时出现在多个来源的列入「⚡ 多源共振」。
 - **增速**：有两天以上快照时是实测的每日新增 Star / 点赞数；否则用「创建以来的平均值」估算（标 ≈）。
 - **关注领域**：默认是世界模型、视频生成、具身智能，在 `config.yml` 的 `radar.domains` 里增删即可。领域之外的热门论文和模型会列在「🌐 关注领域之外的新面孔」。
-- 报告正文由程序直接生成、不调用 LLM，几乎零成本；设置 `RADAR_LLM=on` 可以额外生成一段 LLM 导读。
+- **防刷星**：星多但几乎没人 fork 的仓库会被过滤（常见于投毒仓库），只列名字、不附链接。
+- **持续升温**：雷达报道过的仓库 / 模型会在 30 天内持续重新测量，离开搜索窗口后仍能计算增速。
+- **每小时快讯**（`pnpm radar:alert`，`.github/workflows/radar-alert.yml`）：只跑官网、机构、HN 这几个快源，关注领域内的新面孔立刻推送到 Telegram，日报里用 ⏰ 标记。
+- 报告正文由程序直接生成、不调用 LLM，几乎零成本；设置 `RADAR_LLM=on` 可以额外生成一段 LLM 导读（输入当作不可信数据处理，输出会去掉所有链接和 HTML）。
+- 抓取失败、被拦截或返回 0 条都会写进「数据源状态」，不会悄悄当成「今天没新东西」。
 
 ## 功能特性
 

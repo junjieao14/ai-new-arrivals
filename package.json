@@ -6,6 +6,7 @@
   "scripts": {
     "start": "tsx src/index.ts",
     "radar": "tsx src/radar/index.ts",
+    "radar:alert": "tsx src/radar/alerts.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",

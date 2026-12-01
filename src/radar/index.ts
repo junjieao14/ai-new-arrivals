@@ -4,14 +4,15 @@
  * Runs after `pnpm start` in the daily workflow. Steps:
  *   1. Load config (radar: section of config.yml) and memory (digests/radar-state.json).
  *      On the first run, seed memory from links in past digests.
- *   2. Fetch all sources in parallel (GitHub search runs sequentially inside its fetcher).
- *   3. Merge observations into clusters, compute novelty / growth / score.
- *   4. Render zh + en Markdown deterministically; optionally prepend an LLM briefing
- *      (RADAR_LLM=on and an LLM provider configured).
+ *   2. Fetch all sources in parallel; re-measure items still being tracked.
+ *   3. Baseline first-time sitemaps, record items already named in past digests,
+ *      then merge observations into clusters (novelty / growth / score).
+ *   4. Render zh + en Markdown deterministically; optionally prepend a sanitized
+ *      LLM briefing (RADAR_LLM=on and an LLM provider configured).
  *   5. Save the reports, update radar-state.json, merge highlights into highlights.json.
  *
- * Env: GITHUB_TOKEN (optional but 3× faster search), RADAR_LLM=on (optional),
- *      RADAR_DATE=YYYY-MM-DD (optional override, for testing).
+ * Env: GITHUB_TOKEN (optional, 3× faster search; needed to re-measure tracked repos),
+ *      RADAR_LLM=on (optional), RADAR_DATE=YYYY-MM-DD (optional override, for testing).
  */
 
 import fs from "node:fs";
@@ -19,18 +20,32 @@ import path from "node:path";
 import { toCstDateStr, toUtcStr } from "../date.ts";
 import type { Lang } from "../i18n.ts";
 import { loadRadarSettings, matchDomains } from "./domains.ts";
-import { fetchGithubNewRepos, fetchHfDailyPapers, fetchHfTrendingModels, fetchLabFeeds } from "./sources.ts";
+import {
+  fetchGithubNewRepos,
+  fetchHfAuthorModels,
+  fetchHfDailyPapers,
+  fetchHfTrendingModels,
+  fetchHn,
+  fetchLabFeeds,
+  fetchTracked,
+  fetchWatchSitemaps,
+  type SourceResult,
+} from "./sources.ts";
 import {
   STATE_FILE,
+  applyBaselines,
   backfillFromDigests,
   buildClusters,
   emptyState,
   loadState,
   markMentionedInDigests,
   saveState,
+  trackedRecords,
   updateState,
 } from "./state.ts";
 import { radarHighlights, renderReport, selectSections, type RadarSections } from "./render.ts";
+import { buildBriefingPrompt, sanitizeBriefing } from "./briefing.ts";
+import { loadAlerts } from "./alerts.ts";
 
 const DIGESTS_DIR = "digests";
 
@@ -41,23 +56,16 @@ async function llmBriefing(s: RadarSections): Promise<Record<Lang, string> | nul
     const { callLlm, translateToZh } = await import("../report.ts");
     const rows = [
       ...s.multiSource,
-      ...s.byDomain.flatMap((d) => [...d.fresh.slice(0, 4), ...d.heating.slice(0, 2)]),
+      ...s.byDomain.flatMap((d) => [
+        ...d.launches.slice(0, 2),
+        ...d.fresh.slice(0, 4),
+        ...d.heating.slice(0, 2),
+      ]),
       ...s.global.slice(0, 5),
     ];
     if (!rows.length) return null;
-    const list = rows
-      .map(
-        (c) =>
-          `- ${c.primary.title} [${c.sources.join("+")}] growth=${c.velocity}/day: ${c.primary.description}`,
-      )
-      .join("\n");
-    const en = await callLlm(
-      `You are an editor of a daily "what's new in AI" radar. Below are today's first-seen or fast-growing items.\n\n${list}\n\n` +
-        `Write 3–5 sentences in English for a busy reader: what is genuinely new today, which items look like complete releases, ` +
-        `and any pattern across items. Name items exactly as listed. Do not invent facts beyond the list. Plain prose, no headings.`,
-      1024,
-    );
-    return { en, zh: await translateToZh(en, 1024) };
+    const en = sanitizeBriefing(await callLlm(buildBriefingPrompt(rows), 1024));
+    return { en, zh: sanitizeBriefing(await translateToZh(en, 1024)) };
   } catch (err) {
     console.error(`  [radar] briefing skipped: ${err}`);
     return null;
@@ -82,7 +90,9 @@ function mergeHighlights(date: string, h: Record<Lang, string[]>): void {
 export async function runRadar(now = new Date()): Promise<void> {
   const date = process.env["RADAR_DATE"] ?? toCstDateStr(now);
   const settings = loadRadarSettings();
-  console.log(`[radar] ${date} — domains: ${settings.domains.map((d) => d.id).join(", ")}`);
+  console.log(
+    `[radar] ${date} — domains: ${settings.domains.map((d) => d.id).join(", ")}; watching ${settings.watch.length}`,
+  );
 
   let state = loadState();
   const firstRun = state === null;
@@ -91,26 +101,50 @@ export async function runRadar(now = new Date()): Promise<void> {
     const n = backfillFromDigests(state, DIGESTS_DIR, date);
     console.log(`[radar] first run — seeded ${n} known entities from past digests`);
   }
+  const st = state;
+  const isKnown = (key: string, baselineId: string) => !!st.entities[key] || !st.baselines?.[baselineId];
 
-  const results = await Promise.all([
-    fetchGithubNewRepos(settings, now),
-    fetchHfDailyPapers(settings, now),
-    fetchHfTrendingModels(settings),
-    fetchLabFeeds(settings, now),
-  ]);
-  const observations = results.flatMap((r) => r.observations);
-  const errors = results.flatMap((r) => r.errors);
+  const named: Record<string, Promise<SourceResult>> = {
+    github: fetchGithubNewRepos(settings, now),
+    papers: fetchHfDailyPapers(settings, now),
+    models: fetchHfTrendingModels(settings),
+    authors: fetchHfAuthorModels(settings, now),
+    feeds: fetchLabFeeds(settings, now),
+    sites: fetchWatchSitemaps(settings, isKnown),
+    hn: fetchHn(settings, now),
+  };
+  const results = Object.fromEntries(
+    await Promise.all(Object.entries(named).map(async ([k, p]) => [k, await p] as const)),
+  ) as Record<keyof typeof named, SourceResult>;
+
+  const observations = Object.values(results).flatMap((r) => r.observations);
+  const tracked = await fetchTracked(
+    trackedRecords(st, date, settings.trackDays, new Set(observations.map((o) => o.key))),
+  );
+  observations.push(...tracked.observations);
+  const errors = [...Object.values(results).flatMap((r) => r.errors), ...tracked.errors];
+  const filtered = results.github?.filtered ?? [];
   console.log(
-    `[radar] observations: github ${results[0].observations.length}, papers ${results[1].observations.length}, ` +
-      `models ${results[2].observations.length}, posts ${results[3].observations.length}; errors ${errors.length}`,
+    `[radar] observations: ${Object.entries(results)
+      .map(([k, r]) => `${k} ${r.observations.length}`)
+      .join(
+        ", ",
+      )}, tracked ${tracked.observations.length}; filtered ${filtered.length}; errors ${errors.length}`,
   );
   if (observations.length === 0) throw new Error("[radar] every source failed — not writing a report");
 
-  const mentioned = markMentionedInDigests(state, observations, DIGESTS_DIR, date);
+  const notes = applyBaselines(st, observations, date);
+  notes.forEach((n) => console.log(`[radar] ${n}`));
+  const mentioned = markMentionedInDigests(st, observations, DIGESTS_DIR, date);
   console.log(`[radar] ${mentioned} observations already named in past digests`);
 
-  const clusters = buildClusters(observations, state, date, (t) => matchDomains(t, settings.domains));
-  const sections = selectSections(clusters, settings.domains);
+  const clusters = buildClusters(observations, st, date, (t) => matchDomains(t, settings.domains));
+  const alerts = loadAlerts();
+  for (const c of clusters) {
+    const hit = c.keys.map((k) => alerts.alerts[k]).find(Boolean);
+    if (hit) c.alertedAt = hit.at;
+  }
+  const sections = selectSections(clusters, settings.domains, filtered);
   const briefing = await llmBriefing(sections);
 
   const digestRepo = process.env["DIGEST_REPO"];
@@ -122,6 +156,7 @@ export async function runRadar(now = new Date()): Promise<void> {
       sections,
       domains: settings.domains,
       errors,
+      notes,
       firstRun,
       briefing: briefing?.[lang],
       footer: digestRepo ? `\n\n---\n*agents-radar · [${digestRepo}](https://github.com/${digestRepo})*` : "",
@@ -132,9 +167,9 @@ export async function runRadar(now = new Date()): Promise<void> {
     console.log(`[radar] saved ${file}`);
   }
 
-  updateState(state, clusters, date);
-  saveState(state);
-  console.log(`[radar] state: ${Object.keys(state.entities).length} entities → ${STATE_FILE}`);
+  updateState(st, clusters, date);
+  saveState(st);
+  console.log(`[radar] state: ${Object.keys(st.entities).length} entities → ${STATE_FILE}`);
 
   mergeHighlights(date, { zh: radarHighlights(sections, "zh"), en: radarHighlights(sections, "en") });
 }
