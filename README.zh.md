@@ -187,6 +187,23 @@ LLM 负责过滤非 AI 项目，将结果按维度分类（AI 基础工具 / AI 
 
 通过对比 Sitemap 中的 `lastmod` 时间戳与持久化状态文件（`digests/web-state.json`）来检测新文章。**首次运行**时，每个站点最多抓取 25 篇近期文章并生成全量概览报告；后续运行仅处理新增或更新的 URL，无新内容则跳过网页报告步骤。
 
+### 新面孔雷达（`pnpm radar` → `ai-radar.md`）
+
+其他报告回答"已知项目今天有什么动静"，雷达只回答一个问题：**今天第一次出现了什么，涨得有多快？**
+
+| 来源 | 说明 |
+|------|------|
+| GitHub Search API | 每个关注领域的主题标签和关键词，只搜**最近 14 天新建**、按 Star 排序的仓库（避免老牌大项目天天霸榜） |
+| [Hugging Face Daily Papers](https://huggingface.co/papers) | 社区投票的每日论文，自带论文 → 代码仓库链接 |
+| Hugging Face 模型 | 按 `trendingScore` 排序，全站 + 各领域的 pipeline 标签；衍生模型（GGUF、微调）合并到基座模型计数 |
+| 实验室博客 RSS | Google DeepMind、Google Research、Hugging Face、NVIDIA、Mistral、BAIR（可在 `config.yml` 增删） |
+
+- **记忆**：`digests/radar-state.json` 记录每个仓库 / 模型 / 论文的首次出现日期和每日热度快照。首次运行时，用历史日报里的链接和名称做基线，已经报道过的东西不会再被当成新面孔。
+- **合并**：同一篇论文、它的代码仓库和 Hugging Face 权重会合并成一行；同时出现在多个来源的列入「⚡ 多源共振」。
+- **增速**：有两天以上快照时是实测的每日新增 Star / 点赞数；否则用「创建以来的平均值」估算（标 ≈）。
+- **关注领域**：默认是世界模型、视频生成、具身智能，在 `config.yml` 的 `radar.domains` 里增删即可。领域之外的热门论文和模型会列在「🌐 关注领域之外的新面孔」。
+- 报告正文由程序直接生成、不调用 LLM，几乎零成本；设置 `RADAR_LLM=on` 可以额外生成一段 LLM 导读。
+
 ## 功能特性
 
 - 抓取所有追踪仓库过去 24 小时内更新的 Issues、PR 和 Releases

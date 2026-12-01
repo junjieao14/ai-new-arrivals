@@ -93,3 +93,80 @@ infra_repos:
     repo: unslothai/unsloth
     name: Unsloth
     paginated: true
+
+# ── New-arrivals radar (pnpm radar → ai-radar.md) ────────────────────────────
+# Answers "what appeared for the first time today, and how fast is it growing?"
+# Memory lives in digests/radar-state.json; on the first run it is seeded from
+# links in past digests so already-covered items are not re-announced.
+#
+# Add a domain to follow a new field. Each needs an id and a name; the rest say
+# where to look:
+#   github_topics     GitHub topics; only repos created in the last
+#                     github_window_days with >= github_min_stars are searched
+#   github_queries    free-text GitHub queries (name/description). Each topic or
+#                     query is one search API call — keep the total under ~20.
+#   keywords          classify papers, models and blog posts into the domain;
+#                     plain text (case-insensitive) or /regex/
+#   hf_pipeline_tags  Hugging Face pipeline tags to pull trending models for
+
+radar:
+  github_window_days: 14
+  github_min_stars: 15
+  paper_days: 2 # days of Hugging Face Daily Papers to scan
+  feed_max_age_days: 3 # ignore lab posts older than this, even if unseen
+
+  domains:
+    - id: world-model
+      name: { zh: 世界模型, en: World Models }
+      icon: "🌍"
+      github_topics: [world-model, world-models, video-world-model, world-simulator]
+      github_queries: ['"world model"']
+      keywords:
+        - world model
+        - world-model
+        - world simulator
+        - world-action model
+        - interactive video
+        - /neural (game )?engine/
+        - /playable (world|game)/
+
+    - id: video-gen
+      name: { zh: 视频生成, en: Video Generation }
+      icon: "🎬"
+      github_topics: [video-generation, text-to-video, image-to-video, video-diffusion]
+      keywords:
+        - video generation
+        - video generator
+        - text-to-video
+        - image-to-video
+        - video diffusion
+        - /\bt2v\b/
+        - /\bi2v\b/
+        - video editing
+        - talking head
+      hf_pipeline_tags: [text-to-video, image-to-video]
+
+    - id: embodied
+      name: { zh: 具身智能, en: Embodied AI }
+      icon: "🤖"
+      github_topics: [embodied-ai, vision-language-action, robot-learning, humanoid-robot]
+      keywords:
+        - embodied
+        - vision-language-action
+        - /\bvla\b/
+        - robot
+        - humanoid
+        - /(robotic|dexterous) manipulation/
+        - locomotion
+        - sim-to-real
+        - physical ai
+      hf_pipeline_tags: [robotics]
+
+  # Research-lab blogs not covered by the Anthropic/OpenAI web report.
+  lab_feeds:
+    - { name: Google DeepMind, url: "https://deepmind.google/blog/rss.xml" }
+    - { name: Google Research, url: "https://research.google/blog/rss/" }
+    - { name: Hugging Face Blog, url: "https://huggingface.co/blog/feed.xml" }
+    - { name: NVIDIA Blog, url: "https://blogs.nvidia.com/feed/" }
+    - { name: Mistral AI, url: "https://mistral.ai/rss.xml" }
+    - { name: Berkeley AI Research, url: "https://bair.berkeley.edu/blog/feed.xml" }

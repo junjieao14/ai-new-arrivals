@@ -87,6 +87,16 @@ jobs:
           DIGEST_REPO: ${{ github.repository }}
         run: pnpm start
 
+      # First-sighting radar: new repos/papers/models in the domains under
+      # `radar:` in config.yml. Deterministic (no LLM call by default), so it is
+      # cheap and does not fail the run when the main digest's provider is down.
+      - name: Run new-arrivals radar
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST_REPO: ${{ github.repository }}
+        run: pnpm radar
+
       - name: Commit digest files
         run: |
           git config user.name "github-actions[bot]"

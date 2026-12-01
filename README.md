@@ -188,6 +188,23 @@ Top AI stories from the last 24 hours, fetched via the [Algolia HN Search API](h
 
 New articles are detected by comparing sitemap `lastmod` timestamps against a persisted state file (`digests/web-state.json`). On the **first run**, up to 25 recent articles per site are fetched and a comprehensive overview report is generated. On subsequent runs, only new or updated URLs trigger a report; if nothing changed, the web report step is skipped entirely.
 
+### New-arrivals radar (`pnpm radar` → `ai-radar.md`)
+
+The other reports answer "what did known projects do today". The radar answers one question: **what appeared for the first time today, and how fast is it growing?**
+
+| Source | Notes |
+|--------|-------|
+| GitHub Search API | Per-domain topics and queries, only repos **created in the last 14 days**, by stars (so the same giants don't top the list every day) |
+| [Hugging Face Daily Papers](https://huggingface.co/papers) | Community-upvoted papers, with paper → code links |
+| Hugging Face models | By `trendingScore`, site-wide plus each domain's pipeline tags; derivatives (GGUF, fine-tunes) are folded into their base model as a count |
+| Lab blog RSS | Google DeepMind, Google Research, Hugging Face, NVIDIA, Mistral, BAIR (editable in `config.yml`) |
+
+- **Memory**: `digests/radar-state.json` stores each repo / model / paper's first-seen date and daily metric snapshots. The first run seeds it from links and names in past digests, so anything already covered is not re-announced.
+- **Merging**: a paper, its code repo and its Hugging Face weights collapse into one row; things seen on several sources at once are listed under "⚡ Multi-source signals".
+- **Growth**: measured stars/likes per day once there are two snapshots; before that, estimated as the average since creation (marked ≈).
+- **Focus domains**: world models, video generation and embodied AI by default; edit `radar.domains` in `config.yml`. Trending papers and models outside them are listed under "🌐 New arrivals outside the focus domains".
+- The body is rendered deterministically with no LLM call, so it costs almost nothing; set `RADAR_LLM=on` to prepend an LLM briefing.
+
 ## Features
 
 - Fetches issues, pull requests, and releases updated in the last 24 hours across all tracked repos

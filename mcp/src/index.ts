@@ -24,6 +24,8 @@ const REPORT_LABELS: Record<string, string> = {
   "ai-trending-en": "GitHub AI Trends (EN)",
   "ai-hn": "Hacker News AI Community (ZH)",
   "ai-hn-en": "Hacker News AI Community (EN)",
+  "ai-radar": "AI New-Arrivals Radar (ZH)",
+  "ai-radar-en": "AI New-Arrivals Radar (EN)",
   "ai-weekly": "Weekly Rollup (ZH)",
   "ai-weekly-en": "Weekly Rollup (EN)",
   "ai-monthly": "Monthly Rollup (ZH)",

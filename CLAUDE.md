@@ -103,6 +103,7 @@ Files written to `digests/YYYY-MM-DD/`:
 | `ai-trending.md` | `trending` | Skipped if both data sources fail |
 | `ai-hn.md` | `hn` | Skipped if Algolia fetch fails |
 | `ai-hf.md` | `hf` | **Weekly** — only on `HF_REPORT_WEEKDAY` (Monday, CST) |
+| `ai-radar.md` | — | `pnpm radar` (separate step); no GitHub issue |
 
 ## Tracked sources
 
@@ -146,6 +147,25 @@ Files written to `digests/YYYY-MM-DD/`:
   - `nanobot`, `nanoclaw`, `lobsterai`, `codewhale` — 17–37 items per 24h, well under the 30-issue + 20-PR prompt sample, so the model was padding a full 8-section report out of a handful of items.
   - `picoclaw`, `moltis` — removed by maintainer decision alongside the above.
   - Same audit fixed two renames: `qwibitai/nanoclaw` → `nanocoai/nanoclaw`, `agentscope-ai/CoPaw` → `agentscope-ai/QwenPaw`.
+
+## New-arrivals radar (`src/radar/`)
+
+`pnpm radar` runs as its own workflow step after `pnpm start` (`continue-on-error`, so it can never fail the digest). It writes `ai-radar.md` / `ai-radar-en.md`, updates `digests/radar-state.json`, and merges an `ai-radar` entry into that day's `highlights.json` for Telegram/Feishu.
+
+| File | Responsibility |
+|------|---------------|
+| `src/radar/types.ts` | `Observation`, `Cluster`, `RadarState`, `DomainConfig` |
+| `src/radar/domains.ts` | `radar:` section of `config.yml` (defaults built in), keyword → domain matching (`/regex/` or literal) |
+| `src/radar/sources.ts` | Fetchers: GitHub repos **created** in the window (per domain topic/query, sequential, throttled for the search API, falls back to anonymous on 401), HF Daily Papers, HF trending models (`foldDerivatives` folds fine-tunes into a trending base), lab RSS/Atom (`parseFeed`) |
+| `src/radar/state.ts` | Memory: `backfillFromDigests` (links) + `markMentionedInDigests` (names) seed what is already known; `buildClusters` merges linked keys (paper → repo, model → arxiv) with union-find and computes novelty, velocity and score; `updateState` records snapshots and prunes |
+| `src/radar/render.ts` | Deterministic zh/en Markdown (`selectSections`, `renderReport`) and notification lines (`radarHighlights`) |
+| `src/radar/index.ts` | `runRadar()` orchestration; optional LLM briefing behind `RADAR_LLM=on` (lazy-imports `report.ts`) |
+
+Rules:
+- **Novelty is decided against memory, never against "today's list".** An item is 🆕 only if no key in its cluster is in `radar-state.json` with an earlier `firstSeen`, and it was created within `NEW_MAX_AGE_DAYS` (45). Re-running the same day is idempotent.
+- `radar-state.json` is committed with `digests/` like `web-state.json`. Deleting it triggers a first run that re-seeds from past digests.
+- Name matching (`mentionNames`) skips short/common names on purpose: a false "known" hides one item, a false "new" erodes trust in the whole section.
+- Each GitHub topic/query is one search call. Keep the total under ~20 so the step stays within the search rate limit (30/min authenticated).
 
 ## Web UI & RSS Feed
 
