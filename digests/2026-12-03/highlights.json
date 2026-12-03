@@ -71,6 +71,13 @@
       "LangChain 与 LangGraph 成必备",
       "幻觉困扰代码生成",
       "AgentSec 与 Impeccable 受关注"
+    ],
+    "ai-radar": [
+      "⚡ WeGen2 (▲49)",
+      "⚡ Neso (▲45)",
+      "🌍 3AGameFactory-GameBench (▲55)",
+      "🎬 GordenSun/marble-drop-mv (+148/天)",
+      "🛠 brainintelli/BioSignal-Guided-LLM-Reinforcement-Learning (+57/天)"
     ]
   },
   "en": {
@@ -145,6 +152,13 @@
       "LangChain & LangGraph become essential",
       "Hallucinations plague code generation",
       "AgentSec and Impeccable gain traction"
+    ],
+    "ai-radar": [
+      "⚡ WeGen2 (▲49)",
+      "⚡ Neso (▲45)",
+      "🌍 3AGameFactory-GameBench (▲55)",
+      "🎬 GordenSun/marble-drop-mv (+148/day)",
+      "🛠 brainintelli/BioSignal-Guided-LLM-Reinforcement-Learning (+57/day)"
     ]
   }
 }
