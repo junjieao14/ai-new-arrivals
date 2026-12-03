@@ -73,6 +73,28 @@ export function buildGithubQueries(d: DomainConfig, since: string, minStars: num
  * Verified on 2026-12-01: both lure repos in that day's report had 0 forks with
  * 165+ stars, while every legitimate new repo of similar size had forks.
  */
+/**
+ * "Download free / portable setup" repos named after real apps (often with an -x64 suffix) are
+ * lures for malware installers; seen 2026-12-02 for Claude Code, Pro Tools, F5-TTS and an emulator.
+ */
+export function lureReason(name: string, description: string | null | undefined): string | null {
+  const text = `${name} ${description ?? ""}`;
+  if (
+    /(download free|free download|portable setup|pro portable|crack(ed)?\b|keygen|activation key)/i.test(text)
+  )
+    return "download lure";
+  if (/-x64$/i.test(name.split("/").pop() ?? "") && /\b(download|setup|portable|windows)\b/i.test(text))
+    return "download lure";
+  if (/windows x64 portable|x64 portable/i.test(text)) return "download lure";
+  // SEO-stuffed descriptions repeat the product name: "Codex Executor Luau, Codex Executor Luau Windows, Codex Executor Luau"
+  const parts = (description ?? "")
+    .split(/[,，]/)
+    .map((p) => p.trim().toLowerCase())
+    .filter(Boolean);
+  if (parts.length >= 3 && new Set(parts).size < parts.length) return "keyword-stuffed listing";
+  return null;
+}
+
 export function spamReason(stars: number, forks: number | undefined): string | null {
   if (forks == null) return null;
   if (stars >= 50 && forks === 0) return `${stars}★ / 0 forks`;
@@ -166,7 +188,8 @@ export async function fetchGithubNewRepos(
           continue;
         }
         if (!job.orgWatch) {
-          const reason = spamReason(it.stargazers_count, it.forks_count);
+          const reason =
+            lureReason(it.full_name, it.description) ?? spamReason(it.stargazers_count, it.forks_count);
           if (reason) {
             if (!filtered.some((f) => f.url === it.html_url))
               filtered.push({ title: it.full_name, url: it.html_url, reason });

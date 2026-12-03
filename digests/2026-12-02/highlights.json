@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "ai-radar": [
+      "⚡ VideoRSI (▲49)",
+      "⚡ EmbodiedExploreGym (▲86)",
+      "🌍 niconielsen32/open-reality-view (+126/天)",
+      "🧠 Granite Docling V2: Technical Report (▲9)",
+      "🎙 nihui/h3-ncnn-vulkan (+112/天)"
+    ]
+  },
+  "en": {
+    "ai-radar": [
+      "⚡ VideoRSI (▲49)",
+      "⚡ EmbodiedExploreGym (▲86)",
+      "🌍 niconielsen32/open-reality-view (+126/day)",
+      "🧠 Granite Docling V2: Technical Report (▲9)",
+      "🎙 nihui/h3-ncnn-vulkan (+112/day)"
+    ]
+  }
+}

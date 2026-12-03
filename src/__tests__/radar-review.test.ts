@@ -468,3 +468,39 @@ describe("live-backtest regressions (hourly alert)", () => {
     ]);
   });
 });
+
+import { lureReason } from "../radar/sources";
+describe("download-lure filter", () => {
+  it("flags fake download repos named after real apps", () => {
+    expect(
+      lureReason(
+        "uplandmiller/claude-code-cli-studio-x64",
+        "Claude Code CLI Download Free Windows x64, Pro Portable Setup",
+      ),
+    ).toBe("download lure");
+    expect(
+      lureReason(
+        "marblebootloader230/f5-tts-portable-x64",
+        "F5-TTS Windows x64 Portable, Local AI WebUI Download",
+      ),
+    ).toBe("download lure");
+  });
+  it("flags keyword-stuffed listings", () => {
+    expect(
+      lureReason(
+        "rickhayashi296/codex-executor-luau",
+        "Codex Executor Luau, Codex Executor Luau Windows, Codex Executor Luau, Codex Executor",
+      ),
+    ).not.toBeNull();
+    expect(
+      lureReason(
+        "aikostevens/f5-tts-kokoro-local-voice-cloning-fp8",
+        "F5-TTS & Kokoro Voice Cloning GUI, F5-TTS & Kokoro Voice Cloning GUI Windows x64 Portable",
+      ),
+    ).not.toBeNull();
+  });
+  it("keeps normal projects", () => {
+    expect(lureReason("lumtekvn/lumreels", "Text to vertical video in 100+ styles")).toBeNull();
+    expect(lureReason("alesha-pro/llm.asm", "Qwen3-0.6B inference in pure x86-64 NASM assembly")).toBeNull();
+  });
+});

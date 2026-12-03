@@ -166,6 +166,86 @@ radar:
         - sim-to-real
       hf_pipeline_tags: [robotics]
 
+    - id: llm
+      name: { zh: 大模型, en: LLMs }
+      icon: "🧠"
+      github_topics: [large-language-models, llm-inference, open-weights]
+      github_queries: ['"technical report" llm', '"open-weight"']
+      keywords:
+        - /technical report/
+        - open-weight
+        - mixture-of-experts
+        - /\bmoe\b/
+        - reasoning model
+        - /long[- ]context/
+        - /\b(pre|post)-?train(ing)?\b/
+        - /\b(llm|language model) inference\b/
+      hf_pipeline_tags: [text-generation]
+
+    - id: agents
+      name: { zh: 智能体与编程, en: Agents & Coding }
+      icon: "🛠"
+      github_topics: [ai-agents, llm-agent, coding-agent, mcp-server, claude-code, agent-skills]
+      github_queries: ['"coding agent"', '"agent skill"', '"mcp server"']
+      keywords:
+        - /\b(coding|llm|ai|research|web|software) agents?\b/
+        - agentic
+        - agent skill
+        - /\bmcp\b/
+        - computer use
+        - tool use
+        - deep research
+        - claude code
+        - /\bcodex\b/
+
+    - id: audio
+      name: { zh: 语音与音频, en: Speech & Audio }
+      icon: "🎙"
+      github_topics: [text-to-speech, tts, speech-recognition, voice-cloning, music-generation, speech-synthesis]
+      github_queries: ['"text-to-speech"', '"speech recognition"']
+      keywords:
+        - /\btts\b/
+        - text-to-speech
+        - /speech (recognition|synthesis|model|generation|language model|llm)/
+        - /\basr\b/
+        - voice clon
+        - /voice (agent|model|conversion|design)/
+        - music generation
+        - /audio (generation|model|language model|llm|tokenizer)/
+        - /(speech|audio)-to-(text|speech)/
+      hf_pipeline_tags: [text-to-speech, automatic-speech-recognition, text-to-audio]
+
+    - id: image-gen
+      name: { zh: 图像生成, en: Image Generation }
+      icon: "🎨"
+      github_topics: [text-to-image, image-generation, image-editing, diffusion-models]
+      github_queries: ['"text-to-image"', '"image editing"']
+      keywords:
+        - text-to-image
+        - image generation
+        - image editing
+        - /\bimage synthesis\b/
+        - /\b(flux|stable diffusion|sdxl)\b/
+      hf_pipeline_tags: [text-to-image, image-to-image]
+
+    - id: science
+      name: { zh: AI 科研, en: AI for Science }
+      icon: "🔬"
+      github_topics: [ai-for-science, protein-design, drug-discovery, computational-biology, weather-forecasting]
+      github_queries: ['"protein design"', '"drug discovery"']
+      keywords:
+        - protein
+        - molecul
+        - drug discovery
+        - /\bgenom/
+        - single-cell
+        - materials discovery
+        - /weather (forecast|model)/
+        - /climate (model|risk)/
+        - /co-?scientist/
+        - scientific discovery
+        - /(medical|clinical) (ai|agents?|llm|models?)/
+
   # Research-lab blogs not covered by the Anthropic/OpenAI web report.
   lab_feeds:
     - { name: Google DeepMind, url: "https://deepmind.google/blog/rss.xml" }
