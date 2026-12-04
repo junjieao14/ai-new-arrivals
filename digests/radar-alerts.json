@@ -44,6 +44,15 @@
     "video-gen"
    ],
    "watch": "Kling"
+  },
+  "gh:tencent-hunyuan/infradev": {
+   "title": "Tencent-Hunyuan/InfraDev",
+   "url": "https://github.com/Tencent-Hunyuan/InfraDev",
+   "at": "2026-12-04T16:04:17.267Z",
+   "domains": [
+    "agents"
+   ],
+   "watch": "Tencent Hunyuan"
   }
  }
 }
