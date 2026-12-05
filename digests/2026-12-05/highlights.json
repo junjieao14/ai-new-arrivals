@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "ai-radar": [
+      "🌍 sailab-ai/NablaPO (+1.7/天)",
+      "🎬 Ashmotv/H3-Style-Transfer-LoRA (+33/天)",
+      "🤖 frontier-ai-next/ESpaDa (+38/天)",
+      "🧠 aktor-lab/Qwen4-Basalt-NVFP4 (+34/天)",
+      "🛠 openai/mcpfs (+509/天)"
+    ]
+  },
+  "en": {
+    "ai-radar": [
+      "🌍 sailab-ai/NablaPO (+1.7/day)",
+      "🎬 Ashmotv/H3-Style-Transfer-LoRA (+33/day)",
+      "🤖 frontier-ai-next/ESpaDa (+38/day)",
+      "🧠 aktor-lab/Qwen4-Basalt-NVFP4 (+34/day)",
+      "🛠 openai/mcpfs (+509/day)"
+    ]
+  }
+}
