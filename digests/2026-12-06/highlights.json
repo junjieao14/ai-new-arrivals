@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "ai-radar": [
+      "🌍 avbiswas/diffusion-world-models (+3.5/天)",
+      "🎬 synvia-corp/Open-Higgsfield (+47/天)",
+      "🧠 wiseaser/qwen4-35b-on-8gb-vram-80toks (+45/天)",
+      "🛠 HKUDS/Game-Anything (+609/天)",
+      "🎙 zjmdong/studypal (+16/天)"
+    ]
+  },
+  "en": {
+    "ai-radar": [
+      "🌍 avbiswas/diffusion-world-models (+3.5/day)",
+      "🎬 synvia-corp/Open-Higgsfield (+47/day)",
+      "🧠 wiseaser/qwen4-35b-on-8gb-vram-80toks (+45/day)",
+      "🛠 HKUDS/Game-Anything (+609/day)",
+      "🎙 zjmdong/studypal (+16/day)"
+    ]
+  }
+}
