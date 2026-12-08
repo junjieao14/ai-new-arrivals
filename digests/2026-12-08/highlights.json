@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "ai-radar": [
+      "⚡ Vidu S3 (▲153)",
+      "⚡ Decide Motion Before Pixels (▲20)",
+      "🤖 qiayuanl/roto (+149/天)",
+      "🛠 sai2fast/zword (+1,231/天)",
+      "🎙 CohereLabs/cohere-transcribe-2.0 (+135/天)"
+    ]
+  },
+  "en": {
+    "ai-radar": [
+      "⚡ Vidu S3 (▲153)",
+      "⚡ Decide Motion Before Pixels (▲20)",
+      "🤖 qiayuanl/roto (+149/day)",
+      "🛠 sai2fast/zword (+1,231/day)",
+      "🎙 CohereLabs/cohere-transcribe-2.0 (+135/day)"
+    ]
+  }
+}
