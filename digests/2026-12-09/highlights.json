@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "ai-radar": [
+      "⚡ VLX-Decide (▲10)",
+      "🌍 egeozin/open-scenes (+65/天)",
+      "🎬 EdenLive (▲31)",
+      "🧠 QuarkLocksmithDetect/AI-Engineering-Lab (+117/天)",
+      "🛠 Misakago/langcore-live2d-studio (+291/天)"
+    ]
+  },
+  "en": {
+    "ai-radar": [
+      "⚡ VLX-Decide (▲10)",
+      "🌍 egeozin/open-scenes (+65/day)",
+      "🎬 EdenLive (▲31)",
+      "🧠 QuarkLocksmithDetect/AI-Engineering-Lab (+117/day)",
+      "🛠 Misakago/langcore-live2d-studio (+291/day)"
+    ]
+  }
+}
