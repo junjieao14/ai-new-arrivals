@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "ai-radar": [
+      "⚡ WeMM-Embedding-Omni (▲51)",
+      "⚡ SpatialRT (▲3)",
+      "🎬 MassLab-SII/WorldAAKit (+41/天)",
+      "🛠 maobao-ai/banana3-25d-parallax (+503/天)",
+      "🎙 paxalabs/paxa-poopeyasr (+15/天)"
+    ]
+  },
+  "en": {
+    "ai-radar": [
+      "⚡ WeMM-Embedding-Omni (▲51)",
+      "⚡ SpatialRT (▲3)",
+      "🎬 MassLab-SII/WorldAAKit (+41/day)",
+      "🛠 maobao-ai/banana3-25d-parallax (+503/day)",
+      "🎙 paxalabs/paxa-poopeyasr (+15/day)"
+    ]
+  }
+}
