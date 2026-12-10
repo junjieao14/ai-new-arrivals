@@ -116,6 +116,31 @@
     "video-gen"
    ],
    "watch": "Kling"
+  },
+  "url:bfl.ai/blog/black-forest-labs-acquires-mimic-robotics": {
+   "title": "A note from the team: Black Forest Labs acquires mimic robotics",
+   "url": "https://bfl.ai/blog/black-forest-labs-acquires-mimic-robotics",
+   "at": "2026-12-10T23:06:05.049Z",
+   "domains": [
+    "embodied"
+   ],
+   "watch": "Black Forest Labs"
+  },
+  "url:twitter.com/superalesha/status/2130956967006908910": {
+   "title": "Two House bills target open-weight AI with KYC checks and weight-release bans",
+   "url": "https://twitter.com/superalesha/status/2130956967006908910",
+   "at": "2026-12-10T23:06:05.049Z",
+   "domains": [
+    "llm"
+   ]
+  },
+  "url:grafana.com/press/2026/12/10/grafana-labs-introduces-specialized-open-weight-and-decision-models": {
+   "title": "Grafana introduces open-weight models for Observability",
+   "url": "https://grafana.com/press/2026/12/10/grafana-labs-introduces-specialized-open-weight-and-decision-models/",
+   "at": "2026-12-10T23:06:05.049Z",
+   "domains": [
+    "llm"
+   ]
   }
  }
 }
