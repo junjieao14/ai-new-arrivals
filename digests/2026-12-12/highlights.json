@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "ai-radar": [
+      "🌍 NJITBioDynamics/myodyssey (+3.6/天)",
+      "🤖 SteelmanLabs/Dexter-1-0.8B (+143/天)",
+      "🧠 sfumato-ai/seppia (+57/天)",
+      "🛠 51bodila/awesome-chatgpt-trading (+845/天)",
+      "🎙 ACE-Music/ACE-Music-V1-Flash (+423/天)"
+    ]
+  },
+  "en": {
+    "ai-radar": [
+      "🌍 NJITBioDynamics/myodyssey (+3.6/day)",
+      "🤖 SteelmanLabs/Dexter-1-0.8B (+143/day)",
+      "🧠 sfumato-ai/seppia (+57/day)",
+      "🛠 51bodila/awesome-chatgpt-trading (+845/day)",
+      "🎙 ACE-Music/ACE-Music-V1-Flash (+423/day)"
+    ]
+  }
+}
