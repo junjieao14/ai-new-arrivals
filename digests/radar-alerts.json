@@ -141,6 +141,33 @@
    "domains": [
     "llm"
    ]
+  },
+  "url:kling.ai/blog/higgsfield-alternative": {
+   "title": "8 Higgsfield Alternatives for AI Video and Images",
+   "url": "https://kling.ai/blog/higgsfield-alternative",
+   "at": "2026-12-12T05:57:56.936Z",
+   "domains": [
+    "video-gen"
+   ],
+   "watch": "Kling"
+  },
+  "url:kling.ai/blog/product-page-design": {
+   "title": "Product Page Design: Examples, Templates & Best Practices",
+   "url": "https://kling.ai/blog/product-page-design",
+   "at": "2026-12-12T05:57:56.936Z",
+   "domains": [
+    "video-gen"
+   ],
+   "watch": "Kling"
+  },
+  "url:kling.ai/blog/video-hooks": {
+   "title": "Video Hooks: 26 Examples and Ideas to Grab Attention",
+   "url": "https://kling.ai/blog/video-hooks",
+   "at": "2026-12-12T05:57:56.936Z",
+   "domains": [
+    "video-gen"
+   ],
+   "watch": "Kling"
   }
  }
 }
