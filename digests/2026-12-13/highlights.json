@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "ai-radar": [
+      "🌍 BinCVER/nostos (+17/天)",
+      "🤖 qzhou711/robofig (+23/天)",
+      "🧠 DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF (+24/天)",
+      "🛠 cayden970207/nb3-pixel-character-craft (+187/天)",
+      "🎙 masis-ai/masis-dub (+18/天)"
+    ]
+  },
+  "en": {
+    "ai-radar": [
+      "🌍 BinCVER/nostos (+17/day)",
+      "🤖 qzhou711/robofig (+23/day)",
+      "🧠 DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF (+24/day)",
+      "🛠 cayden970207/nb3-pixel-character-craft (+187/day)",
+      "🎙 masis-ai/masis-dub (+18/day)"
+    ]
+  }
+}
