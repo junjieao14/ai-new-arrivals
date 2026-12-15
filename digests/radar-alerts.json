@@ -168,6 +168,15 @@
     "video-gen"
    ],
    "watch": "Kling"
+  },
+  "url:odyssey.systems/story": {
+   "title": "Our Story",
+   "url": "https://odyssey.systems/story",
+   "at": "2026-12-15T14:09:44.726Z",
+   "domains": [
+    "world-model"
+   ],
+   "watch": "Odyssey"
   }
  }
 }
