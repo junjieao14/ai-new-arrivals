@@ -1,32 +1,5 @@
 {
  "alerts": {
-  "url:kling.ai/blog/ai-image-generation-news": {
-   "title": "AI Image Generation News: Trends & Updates",
-   "url": "https://kling.ai/blog/ai-image-generation-news",
-   "at": "2026-12-05T04:30:36.416Z",
-   "domains": [
-    "image-gen"
-   ],
-   "watch": "Kling"
-  },
-  "url:kling.ai/blog/pixverse-alternative": {
-   "title": "Best PixVerse Alternatives in 2026 for AI Video",
-   "url": "https://kling.ai/blog/pixverse-alternative",
-   "at": "2026-12-05T04:30:36.416Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Kling"
-  },
-  "url:kling.ai/blog/product-advertising": {
-   "title": "What Is Product Advertising? Types, Tips & How to Create Ads",
-   "url": "https://kling.ai/blog/product-advertising",
-   "at": "2026-12-05T04:30:36.416Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Kling"
-  },
   "url:kling.ai/blog/brand-video": {
    "title": "What Is a Brand Video? Types, Examples and How to Make One",
    "url": "https://kling.ai/blog/brand-video",
@@ -185,6 +158,24 @@
    "domains": [
     "llm"
    ]
+  },
+  "url:worldlabs.ai/blog/martel": {
+   "title": "Martel: A Persistent 3D World Generator",
+   "url": "https://www.worldlabs.ai/blog/martel",
+   "at": "2026-12-21T19:11:41.798Z",
+   "domains": [
+    "world-model"
+   ],
+   "watch": "World Labs"
+  },
+  "url:lumalabs.ai/build": {
+   "title": "Luma Build: Your team&#x27;s dream tools. Built together.",
+   "url": "https://lumalabs.ai/build",
+   "at": "2026-12-21T19:11:41.798Z",
+   "domains": [
+    "video-gen"
+   ],
+   "watch": "Luma AI"
   }
  }
 }
