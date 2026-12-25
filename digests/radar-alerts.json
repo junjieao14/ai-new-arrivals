@@ -1,30 +1,5 @@
 {
  "alerts": {
-  "url:bfl.ai/blog/black-forest-labs-acquires-mimic-robotics": {
-   "title": "A note from the team: Black Forest Labs acquires mimic robotics",
-   "url": "https://bfl.ai/blog/black-forest-labs-acquires-mimic-robotics",
-   "at": "2026-12-10T23:06:05.049Z",
-   "domains": [
-    "embodied"
-   ],
-   "watch": "Black Forest Labs"
-  },
-  "url:twitter.com/superalesha/status/2130956967006908910": {
-   "title": "Two House bills target open-weight AI with KYC checks and weight-release bans",
-   "url": "https://twitter.com/superalesha/status/2130956967006908910",
-   "at": "2026-12-10T23:06:05.049Z",
-   "domains": [
-    "llm"
-   ]
-  },
-  "url:grafana.com/press/2026/12/10/grafana-labs-introduces-specialized-open-weight-and-decision-models": {
-   "title": "Grafana introduces open-weight models for Observability",
-   "url": "https://grafana.com/press/2026/12/10/grafana-labs-introduces-specialized-open-weight-and-decision-models/",
-   "at": "2026-12-10T23:06:05.049Z",
-   "domains": [
-    "llm"
-   ]
-  },
   "url:kling.ai/blog/higgsfield-alternative": {
    "title": "8 Higgsfield Alternatives for AI Video and Images",
    "url": "https://kling.ai/blog/higgsfield-alternative",
@@ -158,6 +133,14 @@
     "llm"
    ],
    "watch": "Tencent Hunyuan"
+  },
+  "url:twitter.com/wufang40615703/status/2136311263143874671": {
+   "title": "Opus had silently removed full protein sequences from our mutation SFT data",
+   "url": "https://twitter.com/wufang40615703/status/2136311263143874671",
+   "at": "2026-12-25T06:25:31.640Z",
+   "domains": [
+    "science"
+   ]
   }
  }
 }
