@@ -141,6 +141,14 @@
    "domains": [
     "science"
    ]
+  },
+  "gh:italianconcerto/roguelm": {
+   "title": "Show HN: Rogue edits open-weight language models without using a refusal vector",
+   "url": "https://github.com/italianconcerto/roguelm",
+   "at": "2026-12-25T20:38:42.850Z",
+   "domains": [
+    "llm"
+   ]
   }
  }
 }
