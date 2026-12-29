@@ -1,32 +1,5 @@
 {
  "alerts": {
-  "url:kling.ai/blog/higgsfield-alternative": {
-   "title": "8 Higgsfield Alternatives for AI Video and Images",
-   "url": "https://kling.ai/blog/higgsfield-alternative",
-   "at": "2026-12-12T05:57:56.936Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Kling"
-  },
-  "url:kling.ai/blog/product-page-design": {
-   "title": "Product Page Design: Examples, Templates & Best Practices",
-   "url": "https://kling.ai/blog/product-page-design",
-   "at": "2026-12-12T05:57:56.936Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Kling"
-  },
-  "url:kling.ai/blog/video-hooks": {
-   "title": "Video Hooks: 26 Examples and Ideas to Grab Attention",
-   "url": "https://kling.ai/blog/video-hooks",
-   "at": "2026-12-12T05:57:56.936Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Kling"
-  },
   "url:odyssey.systems/story": {
    "title": "Our Story",
    "url": "https://odyssey.systems/story",
@@ -146,6 +119,14 @@
    "title": "Show HN: Rogue edits open-weight language models without using a refusal vector",
    "url": "https://github.com/italianconcerto/roguelm",
    "at": "2026-12-25T20:38:42.850Z",
+   "domains": [
+    "llm"
+   ]
+  },
+  "url:fortune.com/2026/12/26/open-weight-ai-regulatory-capture-trace-act-safe-ai-act": {
+   "title": "American companies must protect 'open-weight' AI from regulatory capture",
+   "url": "https://fortune.com/2026/12/26/open-weight-ai-regulatory-capture-trace-act-safe-ai-act/",
+   "at": "2026-12-29T04:42:15.850Z",
    "domains": [
     "llm"
    ]
