@@ -1,50 +1,5 @@
 {
  "alerts": {
-  "url:odyssey.systems/story": {
-   "title": "Our Story",
-   "url": "https://odyssey.systems/story",
-   "at": "2026-12-15T14:09:44.726Z",
-   "domains": [
-    "world-model"
-   ],
-   "watch": "Odyssey"
-  },
-  "url:pika.art/blog/best-image-to-video-ai-tools": {
-   "title": "Image to Video AI: What One Clip Costs on Pika, Runway and Higgsfield",
-   "url": "https://pika.art/blog/best-image-to-video-ai-tools",
-   "at": "2026-12-16T18:05:51.567Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Pika"
-  },
-  "url:pika.art/blog/best-runway-alternatives": {
-   "title": "Looking for a Runway alternative? Here&#x27;s what Pika costs per clip",
-   "url": "https://pika.art/blog/best-runway-alternatives",
-   "at": "2026-12-16T18:05:51.567Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Pika"
-  },
-  "url:pika.art/blog/best-text-to-video-ai": {
-   "title": "What a 5-second clip costs on Pika, model by model",
-   "url": "https://pika.art/blog/best-text-to-video-ai",
-   "at": "2026-12-16T18:05:51.567Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Pika"
-  },
-  "url:lumalabs.ai/whitepaper/the-role-of-the-creative-leader-in-2027": {
-   "title": "The Role of the Creative Leader in 2027",
-   "url": "https://lumalabs.ai/whitepaper/the-role-of-the-creative-leader-in-2027",
-   "at": "2026-12-17T00:19:00.806Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Luma AI"
-  },
   "url:runway.com/news/customers/imagine-documentaries": {
    "title": "Imagine Documentaries",
    "url": "https://runway.com/news/customers/imagine-documentaries",
@@ -127,6 +82,14 @@
    "title": "American companies must protect 'open-weight' AI from regulatory capture",
    "url": "https://fortune.com/2026/12/26/open-weight-ai-regulatory-capture-trace-act-safe-ai-act/",
    "at": "2026-12-29T04:42:15.850Z",
+   "domains": [
+    "llm"
+   ]
+  },
+  "url:river.ai/river-1-base": {
+   "title": "River-1-Base: 2.66T-parameter open-weight model",
+   "url": "https://river.ai/river-1-base",
+   "at": "2026-12-31T21:57:07.171Z",
    "domains": [
     "llm"
    ]
