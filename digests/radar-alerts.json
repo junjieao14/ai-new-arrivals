@@ -1,31 +1,5 @@
 {
  "alerts": {
-  "url:runway.com/news/customers/imagine-documentaries": {
-   "title": "Imagine Documentaries",
-   "url": "https://runway.com/news/customers/imagine-documentaries",
-   "at": "2026-12-18T20:38:53.793Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Runway"
-  },
-  "url:runway.com/news/customers/datta": {
-   "title": "Datta",
-   "url": "https://runway.com/news/customers/datta",
-   "at": "2026-12-18T20:38:53.793Z",
-   "domains": [
-    "video-gen"
-   ],
-   "watch": "Runway"
-  },
-  "url:zencastr.com/blog/paying-podcasters-to-improve-conversational-hindi": {
-   "title": "Paying Podcasters to Improve Open-Weight AI for Conversational Hindi",
-   "url": "https://zencastr.com/blog/paying-podcasters-to-improve-conversational-hindi",
-   "at": "2026-12-18T20:38:53.793Z",
-   "domains": [
-    "llm"
-   ]
-  },
   "url:worldlabs.ai/blog/martel": {
    "title": "Martel: A Persistent 3D World Generator",
    "url": "https://www.worldlabs.ai/blog/martel",
@@ -129,6 +103,14 @@
     "video-gen"
    ],
    "watch": "Pika"
+  },
+  "url:cacm.acm.org/opinion/teaching-novice-computing-and-programming-in-the-agentic-ai-era": {
+   "title": "Teaching Novice Computing and Programming in the Agentic AI Era",
+   "url": "https://cacm.acm.org/opinion/teaching-novice-computing-and-programming-in-the-agentic-ai-era/",
+   "at": "2027-01-02T15:29:07.788Z",
+   "domains": [
+    "agents"
+   ]
   }
  }
 }
